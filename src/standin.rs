@@ -275,17 +275,12 @@ fn seen(needles: &[&str]) -> Value {
     let ps = std::process::Command::new("/bin/ps")
         .args(["-A", "-ww", "-o", "args="])
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default(); // then `processes` is 0
     let has = |text: &str| needles.iter().any(|n| text.contains(n));
-    let (ps, mut found) = match ps {
-        Ok(ps) => {
-            let found = (ps.lines().filter(|l| has(l)))
-                .map(|l| format!("ps: {l}"))
-                .collect();
-            (ps, found)
-        }
-        Err(e) => (String::new(), vec![format!("ps failed: {e}")]),
-    };
+    let mut found: Vec<String> = (ps.lines().filter(|l| has(l)))
+        .map(|l| format!("ps: {l}"))
+        .collect();
     if let Some(tmp) = std::env::var_os("TMPDIR") {
         walk(Path::new(&tmp), &mut |path, text| {
             if has(&path.to_string_lossy()) || has(text) {
