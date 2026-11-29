@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 3520,
-      "test_lines": 5330,
-      "tests": 126,
+      "prod_lines": 3705,
+      "test_lines": 5582,
+      "tests": 131,
       "failures": 0,
       "test_seconds": 0.007,
-      "covered_lines": 2335,
+      "covered_lines": 2482,
       "uncovered_lines": 0
     }
   },
@@ -40,12 +40,6 @@
     },
     {
       "suite": "rust",
-      "test": "optokens::bin/optokens::secret::tests::a_merge_holds_every_field_put_named_and_every_one_it_kept",
-      "hash": "a81fad9f6333e4b3",
-      "reason": "a property of merge over arbitrary stored and named fields (every named kept, every unnamed stored kept, the count); a_waiting_write_is_pushed_by_the_next_put checks pending writes, none of the merge's outcome on arbitrary fields"
-    },
-    {
-      "suite": "rust",
       "test": "optokens::bin/optokens::secret::tests::a_set_splits_on_the_first_equals_sign",
       "hash": "234f157cfef31f67",
       "reason": "the empty value (EMPTY=), the '=v' refusal and the bad_set fix text are asserted nowhere else; every_fault_of_the_command_line_is_refused_before_the_link only checks NOEQUALS's kind, and folding these into that binary test pays a process per case for a 3ms unit test"
@@ -63,8 +57,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 39,
-      "test_seconds": 7.627
+      "uncovered_lines": 45,
+      "test_seconds": 8.227
     }
   }
 }

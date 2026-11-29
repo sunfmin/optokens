@@ -38,6 +38,7 @@ fn a_healthy_host_has_no_findings_and_no_program_is_given_the_token() {
 
             "token": { "from": "env", "at": "OP_SERVICE_ACCOUNT_TOKEN" },
             "vault": { "name": "optokens", "file": null },
+            "site": null,
             "tailscale": { "path": bin.join("tailscale"), "address": "100.64.0.7" },
             "cert": { "domains": ["build.tail1234.ts.net"] },
             "firewall": null,

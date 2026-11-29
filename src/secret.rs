@@ -53,6 +53,10 @@ pub enum Fault {
     NotOptokens,
     /// Two items in the vault are the same Secret. Fix: delete one of them in 1Password.
     Ambiguous,
+    /// A Site, given to `optokens site` or in `put --sites`, or held in the site file, is not a slug: 1 to 16 lowercase ASCII letters, digits and `-`. Fix: name it as a short slug, such as `jp`; `--sites ""` clears a Secret's Sites, `optokens site --clear` this host's.
+    BadSite,
+    /// `get` or `env` of a Secret with Sites on a host in none of them, or in no Site at all: the Secret is read only on its Sites, and a host with no Site is in none. Fix: if this host is in one of the Secret's Sites, declare it, `optokens site <site>`; otherwise read the Secret on a host that is.
+    WrongSite,
     /// 1Password refused or failed a call (no such vault, no grant, its rate limit), the network failed, or 1Password answered what optokens' Core cannot read, or a write met the changes another token staged. Fix: the one the finding names: `optokens init --check` for a grant, waiting for the budget `op service-account ratelimit` shows ran out for a rate limit (the token's refills within the hour, the account's within the day), updating optokens for an answer it cannot read, running with the token that staged those changes.
     VaultFailed,
 }
@@ -122,6 +126,8 @@ pub struct Secret {
     pub kind: Kind,
     pub description: Option<String>,
     pub meta: Option<Meta>,
+    /// The Sites it may be read on; none: anywhere.
+    pub sites: Sites,
     pub values: Values,
 }
 
@@ -208,6 +214,120 @@ impl std::fmt::Display for Name {
 /// `account_id`): one JSON object, apart from its Description.
 pub type Meta = Map<String, Value>;
 
+/// The longest a Site may be.
+const SITE_MAX: usize = 16;
+
+/// Whether `site` is a Site's slug: 1 to [`SITE_MAX`] lowercase ASCII
+/// letters, digits and `-`.
+fn is_site(site: &str) -> bool {
+    (1..=SITE_MAX).contains(&site.len())
+        && site
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn bad_site(fault: String) -> Refusal {
+    Refusal::of(
+        &Fault::BadSite,
+        fault,
+        "name each Site as a slug of lowercase letters, digits and `-`, such as `jp`",
+    )
+}
+
+/// A host's Site, as `optokens site` takes it and the site file holds it:
+/// refused, `what` naming where it came from, unless a slug.
+pub fn parse_site(raw: &str, what: &str) -> Result<String, Refusal> {
+    if is_site(raw) {
+        Ok(raw.to_string())
+    } else {
+        Err(bad_site(format!(
+            "{what} is `{raw}`, which is not a Site: 1 to {SITE_MAX} lowercase letters, digits and `-`"
+        )))
+    }
+}
+
+/// The Sites a Secret may be read on, each once, in order; none means
+/// anywhere.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Sites(Vec<String>);
+
+impl Sites {
+    /// Comma-separated Sites, as `--sites` and the item's field `sites`
+    /// give them: `""` is none. `None` when one is not a slug.
+    pub fn parse(raw: &str) -> Option<Sites> {
+        if raw.is_empty() {
+            return Some(Sites::default());
+        }
+        let mut sites = Vec::new();
+        for site in raw.split(',').map(str::trim) {
+            if !is_site(site) {
+                return None;
+            }
+            sites.push(site.to_string());
+        }
+        sites.sort();
+        sites.dedup();
+        Some(Sites(sites))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// As the item's field `sites` holds them: `None` for none.
+    pub fn stored(&self) -> Option<String> {
+        (!self.is_empty()).then(|| self.0.join(","))
+    }
+
+    /// As `list` and `get --json` show them: `null` for none.
+    fn json(&self) -> Value {
+        match self.is_empty() {
+            true => Value::Null,
+            false => json!(self.0),
+        }
+    }
+
+    fn shown(&self) -> String {
+        self.0
+            .iter()
+            .map(|s| format!("`{s}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// `put --sites`: comma-separated Sites, `""` to clear them.
+pub fn parse_sites(raw: &str) -> Result<Sites, Refusal> {
+    Sites::parse(raw).ok_or_else(|| {
+        bad_site(format!(
+            "`--sites` is `{raw}`, and a Site is 1 to {SITE_MAX} lowercase letters, digits and `-`, comma-separated"
+        ))
+    })
+}
+
+/// Whether `secret` may be read on a host whose Site is `host`: refused
+/// when it has Sites and `host` is none of them, a host with no Site
+/// among those refused.
+pub fn readable(name: &Name, secret: &Secret, host: Option<&str>) -> Result<(), Refusal> {
+    let sites = &secret.sites;
+    if sites.is_empty() || host.is_some_and(|h| sites.0.iter().any(|s| s == h)) {
+        return Ok(());
+    }
+    let here = match host {
+        Some(site) => format!("this host's Site is `{site}`"),
+        None => "this host has no Site".to_string(),
+    };
+    let shown = sites.shown();
+    Err(Refusal::of(
+        &Fault::WrongSite,
+        format!("`{name}` may be read only on the Sites {shown}, and {here}"),
+        format!(
+            "if this host is in {shown}, run `optokens site {}`; otherwise read `{name}` on a host that is",
+            sites.0[0]
+        ),
+    ))
+}
+
 /// `--meta`: one JSON object, else refused.
 pub fn parse_meta(raw: &str) -> Result<Meta, Refusal> {
     match serde_json::from_str(raw) {
@@ -232,6 +352,8 @@ pub struct Put {
     pub kind: Option<Kind>,
     pub description: Option<String>,
     pub meta: Option<Meta>,
+    /// `--sites`: replaces the Sites; empty clears them.
+    pub sites: Option<Sites>,
     pub fields: Vec<Field>,
     /// A bare `put`'s one value, with no label.
     pub value: Option<String>,
@@ -461,6 +583,10 @@ pub fn merge(name: &Name, existing: Option<&Secret>, put: &Put) -> Result<Secret
             .meta
             .clone()
             .or_else(|| existing.and_then(|e| e.meta.clone())),
+        sites: match &put.sites {
+            Some(given) => given.clone(),
+            None => existing.map(|e| e.sites.clone()).unwrap_or_default(),
+        },
         values,
     })
 }
@@ -544,6 +670,7 @@ fn head(name: &Name, secret: &Secret) -> Value {
         "kind": secret.kind.name(),
         "description": secret.description,
         "meta": secret.meta,
+        "sites": secret.sites.json(),
     })
 }
 
@@ -627,6 +754,7 @@ mod tests {
             kind,
             description: None,
             meta: None,
+            sites: None,
             fields: concealed(pairs),
             value: None,
         }
@@ -654,6 +782,7 @@ mod tests {
             kind: Kind::Profile,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: fields(&[("A", "1")]),
         };
         let same = merge(
@@ -674,6 +803,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         let described = Put {
@@ -735,6 +865,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: meta(json!({ "a": 1 })),
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         assert_eq!(
@@ -767,6 +898,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: fields(&[("A", "1")]),
         };
         let faults = merge(&Name::new("aws", "ci").unwrap(), Some(&aws), &bare("v")).unwrap_err();
@@ -793,6 +925,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         let faults = merge(
@@ -827,6 +960,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         let faults = merge(
@@ -930,6 +1064,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         assert_eq!(value(&name(), &single, None).unwrap(), "v");
@@ -941,6 +1076,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: fields(&[("Access Key ID", "id"), ("Secret", "s")]),
         };
         let aws_name = Name::new("aws", "ci").unwrap();
@@ -963,6 +1099,7 @@ mod tests {
             kind: Kind::Profile,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: fields(&[("A", "it's $HOME"), ("B", "")]),
         };
         assert_eq!(
@@ -973,6 +1110,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: fields(&[("Access Key ID", "x")]),
         };
         assert_eq!(exports(&name(), &aws).unwrap_err().kind, Some("not_env"));
@@ -980,6 +1118,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         assert_eq!(
@@ -994,25 +1133,107 @@ mod tests {
             kind: Kind::Profile,
             description: Some("d".into()),
             meta: json!({ "m": 1 }).as_object().cloned(),
+            sites: Sites::default(),
             values: fields(&[("B", "2"), ("A", "1")]),
         };
         assert_eq!(
             to_json(&name(), &s),
-            json!({ "service": "glm", "account": "default", "kind": "profile", "description": "d", "meta": { "m": 1 }, "fields": { "A": "1", "B": "2" } })
+            json!({ "service": "glm", "account": "default", "kind": "profile", "description": "d", "meta": { "m": 1 }, "sites": null, "fields": { "A": "1", "B": "2" } })
         );
         assert_eq!(
             summary(&name(), &s),
-            json!({ "service": "glm", "account": "default", "kind": "profile", "description": "d", "meta": { "m": 1 }, "fields": ["B", "A"] })
+            json!({ "service": "glm", "account": "default", "kind": "profile", "description": "d", "meta": { "m": 1 }, "sites": null, "fields": ["B", "A"] })
         );
         let single = Secret {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         assert_eq!(to_json(&name(), &single)["value"], "v");
         assert_eq!(summary(&name(), &single)["meta"], Value::Null);
         assert_eq!(summary(&name(), &single)["fields"], Value::Null);
+    }
+
+    #[test]
+    fn a_secret_with_sites_is_readable_only_on_a_host_in_one_of_them() {
+        let ultra = Name::new("claude-felix-ultra", "default").unwrap();
+        let secret = |sites: &str| Secret {
+            kind: Kind::Static,
+            description: None,
+            meta: None,
+            sites: parse_sites(sites).unwrap(),
+            values: Values::Single("t".into()),
+        };
+        let jp = secret("jp");
+        assert!(readable(&ultra, &jp, Some("jp")).is_ok());
+        let cn = readable(&ultra, &jp, Some("cn")).unwrap_err();
+        assert_eq!(cn.kind, Some("wrong_site"));
+        assert_eq!(
+            cn.fault,
+            "`claude-felix-ultra/default` may be read only on the Sites `jp`, and this host's Site is `cn`"
+        );
+        assert_eq!(
+            cn.fix,
+            "if this host is in `jp`, run `optokens site jp`; otherwise read `claude-felix-ultra/default` on a host that is"
+        );
+        let none = readable(&ultra, &jp, None).unwrap_err();
+        assert_eq!(none.kind, Some("wrong_site"), "fails closed");
+        assert!(none.fault.ends_with("and this host has no Site"));
+        for host in [None, Some("cn"), Some("jp")] {
+            assert!(
+                readable(&ultra, &secret(""), host).is_ok(),
+                "no Sites: anywhere"
+            );
+        }
+        assert!(readable(&ultra, &secret("us, jp,jp"), Some("jp")).is_ok());
+    }
+
+    #[test]
+    fn sites_are_slugs_sorted_once_and_empty_clears_them() {
+        assert_eq!(
+            parse_sites("jp, cn,jp").unwrap().stored().as_deref(),
+            Some("cn,jp")
+        );
+        assert_eq!(parse_sites("").unwrap(), Sites::default());
+        assert_eq!(Sites::default().stored(), None);
+        for bad in ["JP", "jp,", ",", "j p", "a/b", "abcdefghijklmnopq"] {
+            assert_eq!(
+                parse_sites(bad).unwrap_err().kind,
+                Some("bad_site"),
+                "{bad}"
+            );
+        }
+        assert_eq!(parse_site("jp", "the Site").unwrap(), "jp");
+        assert_eq!(
+            parse_site("Japan", "the Site").unwrap_err().fault,
+            "the Site is `Japan`, which is not a Site: 1 to 16 lowercase letters, digits and `-`"
+        );
+        let stored = Secret {
+            kind: Kind::Static,
+            description: None,
+            meta: None,
+            sites: parse_sites("jp").unwrap(),
+            values: Values::Single("v".into()),
+        };
+        assert_eq!(
+            merge(&name(), Some(&stored), &Put::default()).unwrap(),
+            stored,
+            "kept"
+        );
+        let cleared = Put {
+            sites: Some(Sites::default()),
+            ..Put::default()
+        };
+        assert!(
+            merge(&name(), Some(&stored), &cleared)
+                .unwrap()
+                .sites
+                .is_empty()
+        );
+        assert_eq!(summary(&name(), &stored)["sites"], json!(["jp"]));
+        assert_eq!(to_json(&name(), &stored)["sites"], json!(["jp"]));
     }
 
     /// What `sh -c` makes of `export NAME=<quoted>; printf %s "$NAME"`.
@@ -1047,7 +1268,7 @@ mod tests {
                 out
             };
             let (stored, named) = (dedup(stored), dedup(named));
-            let existing = (!stored.is_empty()).then(|| Secret { kind: Kind::Static, description: None, meta: None, values: Values::Fields(stored.clone()) });
+            let existing = (!stored.is_empty()).then(|| Secret { kind: Kind::Static, description: None, meta: None, sites: Sites::default(), values: Values::Fields(stored.clone()) });
             let merged = merge(&name(), existing.as_ref(), &Put { fields: named.clone(), ..Put::default() }).unwrap();
             let Values::Fields(merged) = merged.values else { panic!("fields") };
             for f in &named { prop_assert!(merged.contains(f)); }

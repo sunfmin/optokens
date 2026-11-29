@@ -1,0 +1,10 @@
+{
+  "tree": "28df9dccf63f86e1867354fcdb72c326bcfec6a5+6e2ab22feefecc83",
+  "lines": 185,
+  "serves": "optokens#75",
+  "considered": "Meta for the Sites (rejected: the issue puts them in optokens' own metadata, ADR 9); account::read and replace reused for the site file; doctor's lookups folded into one fallback",
+  "reviewer": "codex:01a22643-47f1-78d3-a2b1-518309a0b9c4:default",
+  "author": "claude-code:a378b44c-5eb8-5ae3-8f14-ae82667ba8fb:opus",
+  "cut": "In src/account.rs and src/commands.rs, validate the supplied Site inside save_site’s existing Some branch and reuse the input string after validation instead of allocating a parsed copy; in src/commands.rs, share the fault-collecting parse path for --meta and --sites; in src/account.rs and src/doctor.rs, serialize Option<Site> directly and reuse the findings fallback for lookup errors; in src/secret.rs, format the allowed Sites once and reuse the string in both wrong_site messages.",
+  "answer": "Made all four: save_site validates its Site; put's --meta and --sites share parsed(); Site is Serialize and doctor's token, vault and site share one findings fallback; wrong_site formats the Sites once. The 185 lines left are the site command, its help (the manual), Sites and wrong_site, each asked for by the issue."
+}

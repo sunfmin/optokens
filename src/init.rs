@@ -158,6 +158,7 @@ fn checks(store: &mut Store) -> Result<(), Refusal> {
         kind: Kind::Static,
         description: Some("optokens init's probe of read and write: it removes it at once".into()),
         meta: None,
+        sites: Default::default(),
         values: Values::Single(link::random_hex(16)),
     };
     let written = store

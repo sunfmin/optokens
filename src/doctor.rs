@@ -99,20 +99,17 @@ impl Firewall {
 /// Doctor's answer: what it found, and each finding with its fix.
 pub fn doctor(world: &World) -> Value {
     let mut findings = Vec::new();
-    let token = match account::token(&world.env) {
-        Ok(token) => token.source.json(),
-        Err(refusal) => {
+    // What a lookup found, or `null` and its refusal among the findings.
+    let mut found = |looked: Result<Value, Refusal>| {
+        looked.unwrap_or_else(|refusal| {
             findings.push(refusal);
             Value::Null
-        }
+        })
     };
-    let vault = match account::vault(&world.env) {
-        Ok(vault) => json!({ "name": vault.name, "file": vault.file }),
-        Err(refusal) => {
-            findings.push(refusal);
-            Value::Null
-        }
-    };
+    let token = found(account::token(&world.env).map(|t| t.source.json()));
+    let vault =
+        found(account::vault(&world.env).map(|v| json!({ "name": v.name, "file": v.file })));
+    let site = found(account::site(&world.env).map(|s| json!(s)));
     let (address, cert) = check_tailscale(world, &mut findings);
     let firewall = world
         .firewall
@@ -123,7 +120,7 @@ pub fn doctor(world: &World) -> Value {
         |f| f.fix.clone(),
     );
     json!({
-        "found": { "token": token, "vault": vault, "tailscale": address, "cert": cert, "firewall": firewall },
+        "found": { "token": token, "vault": vault, "site": site, "tailscale": address, "cert": cert, "firewall": firewall },
         "findings": findings,
         "next": next,
     })

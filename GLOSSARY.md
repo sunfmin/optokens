@@ -20,6 +20,14 @@ _Avoid_: comment, label.
 Structured data about a Secret for a program to read (a Cloudflare `account_id`, an API's endpoint), one JSON object, set by `put --meta` and shown by `list` and `get --json`. Distinct from the Description, prose for a later agent.
 _Avoid_: metadata (optokens' own fields of an item: its kind, shape, name), notes.
 
+**Site**:
+Where a host is, as a person declares it with `optokens site` (`jp`, `cn`): a short slug in the site file beside the vault file, never guessed from the network. A host with no Site is in none (decision record 24).
+_Avoid_: region, location, zone.
+
+**Sites**:
+The Sites a Secret may be read on, set by `put --sites`: `get` and `env` refuse it (`wrong_site`) on a host in none of them, a host with no Site among those. A Secret with no Sites is read anywhere. Part of optokens' metadata of the item, not its Meta.
+_Avoid_: allowlist, restriction.
+
 **Service**:
 The API or tool a Secret authenticates to, or a Profile points a tool at, named by a stable slug (`cloudflare`, `github`); the slug is how a Secret is looked up.
 

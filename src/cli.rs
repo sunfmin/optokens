@@ -62,11 +62,11 @@ enum Cmd {
     ///
     /// ## What it reads and writes
     ///
-    /// It finds `tailscale` on `PATH` and runs `tailscale ip` and `tailscale status --json`, without the token in their environment. It finds the token and the vault as every command does ([the token and the vault](help:account)), reading the token file's mode or access list but never printing the token. On macOS it asks the application firewall about this binary's real path, none of it needing root: `socketfilterfw --getglobalstate`, and when the firewall is on, `--getappblocked <path>`; when that gives no answer, `--listapps`; then `codesign -dv`; and with no rule found, `--getallowsigned`. It writes nothing, and runs no `tailscale cert`, which would write a certificate.
+    /// It finds `tailscale` on `PATH` and runs `tailscale ip` and `tailscale status --json`, without the token in their environment. It finds the token and the vault as every command does ([the token and the vault](help:account)), and this host's Site in the site file, `{const:SITE_FILE}` beside the vault file (`optokens site --help`), reading the token file's mode or access list but never printing the token. On macOS it asks the application firewall about this binary's real path, none of it needing root: `socketfilterfw --getglobalstate`, and when the firewall is on, `--getappblocked <path>`; when that gives no answer, `--listapps`; then `codesign -dv`; and with no rule found, `--getallowsigned`. It writes nothing, and runs no `tailscale cert`, which would write a certificate.
     ///
     /// ## What it answers
     ///
-    /// - `found`: what it found, each `null` where it found nothing: `token` (`from`, `env` or `file`, and `at`, the variable or the file), `vault` (`name`, and `file`, the vault file, `null` for the default), `tailscale` (`path`, `address`, the first of `tailscale ip`), `cert` (`domains`, the names `tailscale cert` can get a certificate for), `firewall` (on macOS: `enabled`, and when it is on, `binary`, this binary's real path, `rule`, `allow` or `block` as `--getappblocked` answers (else as `--listapps` lists it), `null` for none, and `team`, the Developer ID's team that signed it, `null` for ad hoc).
+    /// - `found`: what it found, each `null` where it found nothing: `token` (`from`, `env` or `file`, and `at`, the variable or the file), `vault` (`name`, and `file`, the vault file, `null` for the default), `site` (`name`, this host's Site, and `file`, the site file; `null` for a host in no Site), `tailscale` (`path`, `address`, the first of `tailscale ip`), `cert` (`domains`, the names `tailscale cert` can get a certificate for), `firewall` (on macOS: `enabled`, and when it is on, `binary`, this binary's real path, `rule`, `allow` or `block` as `--getappblocked` answers (else as `--listapps` lists it), `null` for none, and `team`, the Developer ID's team that signed it, `null` for ad hoc).
     /// - `findings`: each one off, in this order, with `kind`, `fault` (what was found, and where) and `fix` (what to do). Empty when nothing is off.
     /// - `next`: the first finding's fix, or that there is nothing to fix.
     ///
@@ -77,6 +77,7 @@ enum Cmd {
     ///   "found": {
     ///     "token": null,
     ///     "vault": { "name": "optokens", "file": null },
+    ///     "site": { "name": "jp", "file": "/home/ci/.config/optokens/site" },
     ///     "tailscale": { "path": "/usr/bin/tailscale", "address": "100.64.0.7" },
     ///     "cert": { "domains": ["build.tail1234.ts.net"] },
     ///     "firewall": null
@@ -87,6 +88,8 @@ enum Cmd {
     ///   "next": "chmod 600 /home/ci/.config/optokens/token"
     /// }
     /// ```
+    ///
+    /// A site file that is not one Site is a finding too, `unreadable` or `bad_site` ([Secrets in the vault](help:secrets)).
     ///
     /// The kinds of finding about the service account, which every command that reaches 1Password may refuse with:
     ///
@@ -151,6 +154,41 @@ enum Cmd {
     /// - `{const:TOKEN_ENV}`, when set, wins over the token file it writes: unset it for later commands to use the file.
     #[command(next_help_heading = "Run first, on a new host", verbatim_doc_comment)]
     Init(init::InitArgs),
+    /// Declares this host's Site, a short slug such as `jp` or `cn` for where the host is; `--clear` puts it in no Site. A Secret with Sites (`put --sites`) is read by `get` and `env` only on a host in one of them.
+    ///
+    /// ## When to run it
+    ///
+    /// Once on a new host whose place matters to a Secret, by a person who knows where the host is: optokens never guesses it (a host's public address says nothing behind a proxy). Again when the host moves.
+    ///
+    /// ## What it reads and writes
+    ///
+    /// The site file, `{const:SITE_FILE}` in the config directory, beside the vault file ([the token and the vault](help:account)), holding the Site on its one line, written whole under a fresh name and renamed over the old one, as `init` writes the vault file. `--clear` removes it. It reaches no 1Password, and needs no token. `optokens doctor` shows the Site.
+    ///
+    /// ## What it answers
+    ///
+    /// `site`, this host's Site now (`null` after `--clear`); `file`, the site file (`null` after `--clear`); and `changed`, `false` when the host's Site already was that:
+    ///
+    /// ```json
+    /// { "site": "jp", "file": "/home/ci/.config/optokens/site", "changed": true }
+    /// ```
+    ///
+    /// ## What it may refuse
+    ///
+    /// `bad_site`, a Site that is not 1 to 16 lowercase letters, digits and `-` (in [Secrets in the vault](help:secrets)); `no_config_dir` ([the token and the vault](help:account)); and a site file it cannot write.
+    ///
+    /// ## What trips you up
+    ///
+    /// - A host with no Site is in none: it is refused every Secret with Sites. Declare the Site before such a Secret is first read here.
+    /// - The Copy still holds a Secret whatever its Sites: they guard against reading it by mistake on the wrong host, not against someone who opens the Copy.
+    #[command(next_help_heading = "Run first, on a new host", verbatim_doc_comment)]
+    Site {
+        /// This host's Site, such as `jp`.
+        #[arg(required_unless_present = "clear", verbatim_doc_comment)]
+        site: Option<String>,
+        /// Puts this host in no Site: removes the site file.
+        #[arg(long, conflicts_with = "site", verbatim_doc_comment)]
+        clear: bool,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `optokens help account` shows where optokens finds the service account's token and the vault; `optokens help all` shows the whole manual.
@@ -168,7 +206,7 @@ enum Cmd {
     ///
     /// ## What it reads and writes
     ///
-    /// It reads the Secret from the Copy, its staged changes made, merges into it what this `put` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first, so it never writes over a stale item, and pushes before it answers, every change staged before it among them: for a change another host needs right away. When that Sync cannot reach 1Password, it reads the Secret from the Copy as held instead, and the change stays staged. A Field not named is kept. `--set "NAME=value"` sets a Field that is not secret, split on the first `=`, stored as plain text; repeat it. `--field-from-stdin <Label>` sets one Field to all of stdin, one trailing newline dropped, stored concealed: for a secret a command makes and pipes in, such as `openssl rand -base64 32 | optokens put deploy-db --set "Username=svc" --field-from-stdin Password`. `--field-from-pipe <Label>=<(command)` sets a Field to all the command prints, one trailing newline dropped, stored concealed; repeat it to store several generated secrets in one `put`, such as `optokens put deploy-db --set "Username=svc" --field-from-pipe Password=<(openssl rand -base64 32) --field-from-pipe SigningKey=<(openssl rand -hex 32)`. The shell (bash, zsh) runs each command and puts only its pipe's path, `/dev/fd/N`, on the command line; `put` reads each pipe to its end and refuses any path that is not a pipe, a file among them. On Windows, PowerShell has no `<(command)`: the path must be a named pipe, `\\.\pipe\<name>`, or use one `put --field-from-stdin` per value. `--description` replaces the description, the item's notes (`--description ""` clears it); alone, for a stored Secret, it changes nothing else. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read (a Cloudflare `account_id`), one JSON object; a `put` without it keeps the stored one, and alone, for a stored Secret, it changes nothing else. Anything but one JSON object is refused (`bad_meta`). A new Secret is `static` unless `--kind profile`. A Profile's labels are environment variables' names, for `env`. How a Secret is laid out in the vault: [Secrets in the vault](help:secrets).
+    /// It reads the Secret from the Copy, its staged changes made, merges into it what this `put` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first, so it never writes over a stale item, and pushes before it answers, every change staged before it among them: for a change another host needs right away. When that Sync cannot reach 1Password, it reads the Secret from the Copy as held instead, and the change stays staged. A Field not named is kept. `--set "NAME=value"` sets a Field that is not secret, split on the first `=`, stored as plain text; repeat it. `--field-from-stdin <Label>` sets one Field to all of stdin, one trailing newline dropped, stored concealed: for a secret a command makes and pipes in, such as `openssl rand -base64 32 | optokens put deploy-db --set "Username=svc" --field-from-stdin Password`. `--field-from-pipe <Label>=<(command)` sets a Field to all the command prints, one trailing newline dropped, stored concealed; repeat it to store several generated secrets in one `put`, such as `optokens put deploy-db --set "Username=svc" --field-from-pipe Password=<(openssl rand -base64 32) --field-from-pipe SigningKey=<(openssl rand -hex 32)`. The shell (bash, zsh) runs each command and puts only its pipe's path, `/dev/fd/N`, on the command line; `put` reads each pipe to its end and refuses any path that is not a pipe, a file among them. On Windows, PowerShell has no `<(command)`: the path must be a named pipe, `\\.\pipe\<name>`, or use one `put --field-from-stdin` per value. `--description` replaces the description, the item's notes (`--description ""` clears it); alone, for a stored Secret, it changes nothing else. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read (a Cloudflare `account_id`), one JSON object; a `put` without it keeps the stored one, and alone, for a stored Secret, it changes nothing else. Anything but one JSON object is refused (`bad_meta`). `--sites jp,cn` replaces the Sites the Secret may be read on (`optokens site --help`): `get` and `env` refuse it, `wrong_site`, on a host in none of them; `--sites ""` clears them, so it is read anywhere, as a Secret is without them; a `put` without it keeps the stored ones, and alone, for a stored Secret, it changes nothing else. A new Secret is `static` unless `--kind profile`. A Profile's labels are environment variables' names, for `env`. How a Secret is laid out in the vault: [Secrets in the vault](help:secrets).
     ///
     /// ## The one-time link
     ///
@@ -196,7 +234,7 @@ enum Cmd {
     ///
     /// ## What it may refuse
     ///
-    /// Every fault it finds, before it serves a link or writes anything: `bad_name`, `bad_set`, `bad_meta`, `bad_show`, `duplicate_label`, `not_env_name`, `kind_change`, `shape_change`, `stdin_terminal`, `stdin_empty`, `stdin_not_text`, `not_a_pipe`, `pipe_empty`, `pipe_not_text`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`); then `link_expired`, when no one submitted the link in time. Each is in [Secrets in the vault](help:secrets), with its fix. Without a tailnet to serve the link on, `tailscale_missing` or `no_tailnet_address`, as `optokens doctor --help` lists them, and a fault naming a tailnet address that is on no interface of this host.
+    /// Every fault it finds, before it serves a link or writes anything: `bad_name`, `bad_set`, `bad_meta`, `bad_site`, `bad_show`, `duplicate_label`, `not_env_name`, `kind_change`, `shape_change`, `stdin_terminal`, `stdin_empty`, `stdin_not_text`, `not_a_pipe`, `pipe_empty`, `pipe_not_text`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`); then `link_expired`, when no one submitted the link in time. Each is in [Secrets in the vault](help:secrets), with its fix. Without a tailnet to serve the link on, `tailscale_missing` or `no_tailnet_address`, as `optokens doctor --help` lists them, and a fault naming a tailnet address that is on no interface of this host.
     ///
     /// ## What trips you up
     ///
@@ -219,15 +257,15 @@ enum Cmd {
     ///
     /// ## What it answers
     ///
-    /// The single value, or the Field `--field` names, raw on stdout with no newline. A Secret of labelled Fields needs `--field`. With `--json`, one JSON object: `service`, `account`, `kind`, `description` (or `null`), `meta`, the Meta (or `null`), and `fields`, each label with its value (or `value`, for a single value):
+    /// The single value, or the Field `--field` names, raw on stdout with no newline. A Secret of labelled Fields needs `--field`. With `--json`, one JSON object: `service`, `account`, `kind`, `description` (or `null`), `meta`, the Meta (or `null`), `sites`, its Sites (or `null`, read anywhere), and `fields`, each label with its value (or `value`, for a single value):
     ///
     /// ```json
-    /// { "service": "aws", "account": "ci", "kind": "static", "description": "CI deploy", "meta": { "region": "us-east-1" }, "fields": { "Access Key ID": "AKIA...", "Secret Access Key": "..." } }
+    /// { "service": "aws", "account": "ci", "kind": "static", "description": "CI deploy", "meta": { "region": "us-east-1" }, "sites": null, "fields": { "Access Key ID": "AKIA...", "Secret Access Key": "..." } }
     /// ```
     ///
     /// ## What it may refuse
     ///
-    /// `bad_name`, `not_found`, `no_such_field`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`), in [Secrets in the vault](help:secrets). Its error object goes to stderr, stdout left empty.
+    /// `bad_name`, `not_found`, `wrong_site` (the Secret has Sites, and this host is in none of them, or in no Site: `optokens site --help`), `bad_site` or `unreadable` for a site file that is not one Site, `no_such_field`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`), in [Secrets in the vault](help:secrets). Its error object goes to stderr, stdout left empty.
     ///
     /// ## What trips you up
     ///
@@ -276,7 +314,7 @@ enum Cmd {
     ///
     /// ## What it may refuse
     ///
-    /// `bad_name`, `not_found`, `not_env` (a single value, or a label that is not a variable's name), the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`), in [Secrets in the vault](help:secrets). Its error object goes to stderr, stdout left empty, so `eval` runs nothing.
+    /// `bad_name`, `not_found`, `wrong_site` and `bad_site` as `get` refuses them, `not_env` (a single value, or a label that is not a variable's name), the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`), in [Secrets in the vault](help:secrets). Its error object goes to stderr, stdout left empty, so `eval` runs nothing.
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
     Env {
         /// The Secret's service: a Profile's project or provider.
@@ -289,7 +327,7 @@ enum Cmd {
         #[arg(long, verbatim_doc_comment)]
         fresh: bool,
     },
-    /// Lists every Secret in the vault, with its kind, description, Meta and Field labels, never a value.
+    /// Lists every Secret in the vault, with its kind, description, Meta, Sites and Field labels, never a value.
     ///
     /// ## When to run it
     ///
@@ -301,10 +339,10 @@ enum Cmd {
     ///
     /// ## What it answers
     ///
-    /// `secrets`, by service, then account, each with `service`, `account`, `kind`, `description` (or `null`), `meta`, the Meta (or `null`), and `fields`, its labels (`null` for a single value); and `pending: true` for a Secret with changes staged on this host that no push has sent (a staged `rm` hides its Secret; `optokens status` lists each change):
+    /// `secrets`, by service, then account, each with `service`, `account`, `kind`, `description` (or `null`), `meta`, the Meta (or `null`), `sites`, the Sites it may be read on (or `null`, anywhere: a Secret this host may not read is listed too), and `fields`, its labels (`null` for a single value); and `pending: true` for a Secret with changes staged on this host that no push has sent (a staged `rm` hides its Secret; `optokens status` lists each change):
     ///
     /// ```json
-    /// { "secrets": [ { "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null, "fields": ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"] } ] }
+    /// { "secrets": [ { "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null, "sites": null, "fields": ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"] }, { "service": "claude-ultra", "account": "default", "kind": "static", "description": null, "meta": null, "sites": ["jp"], "fields": ["CLAUDE_CODE_OAUTH_TOKEN"] } ] }
     /// ```
     ///
     /// ## What it may refuse
@@ -449,6 +487,10 @@ enum Cmd {
 ///
 /// The vault file, `{const:VAULT_FILE}` in the same directory, names the vault on its one line. Without it the vault is `{const:DEFAULT_VAULT}`.
 ///
+/// ## The host's Site
+///
+/// The site file, `{const:SITE_FILE}` in the same directory, names this host's Site on its one line, as `optokens site` writes it; without it the host is in no Site. It is read only by a `get` or `env` of a Secret with Sites.
+///
 /// ## What trips you up
 ///
 /// - `{const:TOKEN_ENV}` wins whenever it is set: a token file is then not read, nor its mode checked.
@@ -463,7 +505,7 @@ struct AccountTopic;
 ///
 /// ## One item per Secret
 ///
-/// A Secret is one item of the vault, of the category `{const:CATEGORY}`, titled `<service>`, or `<service>.<account>` when the account is not `{const:DEFAULT_ACCOUNT}`, and tagged `{const:TAG}`. The title holds no `/`, so `op read "op://<vault>/<title>/{const:VALUES}/<Label>"` reads a Field. Its values are the fields of the section `{const:VALUES}`, each labelled with its Field's label (a single value is one field, `{const:SINGLE}`). Its service (`{const:SERVICE}`), its account (`{const:ACCOUNT}`), its kind, whether it is a single value, and its Meta (`{const:META_FIELD}`, one JSON object written compact, absent when it has none) are the fields of the section `{const:META}`, so a Field may be called `kind` or `description` without a clash. An item without `{const:META_FIELD}`, as one written before Meta, is a Secret with no Meta; one whose `{const:META_FIELD}` is not a JSON object is refused (`not_optokens`).
+/// A Secret is one item of the vault, of the category `{const:CATEGORY}`, titled `<service>`, or `<service>.<account>` when the account is not `{const:DEFAULT_ACCOUNT}`, and tagged `{const:TAG}`. The title holds no `/`, so `op read "op://<vault>/<title>/{const:VALUES}/<Label>"` reads a Field. Its values are the fields of the section `{const:VALUES}`, each labelled with its Field's label (a single value is one field, `{const:SINGLE}`). Its service (`{const:SERVICE}`), its account (`{const:ACCOUNT}`), its kind, whether it is a single value, its Meta (`{const:META_FIELD}`, one JSON object written compact, absent when it has none), and its Sites (`{const:SITES}`, comma-separated, absent when it has none) are the fields of the section `{const:META}`, so a Field may be called `kind` or `description` without a clash. An item without `{const:META_FIELD}`, as one written before Meta, is a Secret with no Meta; one whose `{const:META_FIELD}` is not a JSON object is refused (`not_optokens`), as is one whose `{const:SITES}` is not comma-separated Sites.
 ///
 /// Its description is the item's notes, whole, which 1Password shows under the title in its list: a Secret without one has empty notes, and notes written in 1Password are its description. An item an earlier optokens or mytokens wrote keeps the description as a field `{const:DESCRIPTION}` of the section `{const:META}`: when that field is there and not empty, it is the description, and the next `put` moves it into the notes (the notes it overwrites are in 1Password's item history).
 ///
@@ -510,6 +552,8 @@ pub(crate) fn help() -> Help {
         .constant("META", item::META)
         .constant("SINGLE", item::SINGLE)
         .constant("META_FIELD", item::META_FIELD)
+        .constant("SITES", item::SITES)
+        .constant("SITE_FILE", account::SITE_FILE)
         .constant("DESCRIPTION", item::DESCRIPTION)
         .constant("STRING", item::STRING)
         .constant("CONCEALED", item::CONCEALED)
@@ -602,6 +646,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = std::ffi::OsString>) -> Answer 
     match cli.command {
         Cmd::Doctor => Answer::json(&doctor::doctor(&World::current())),
         Cmd::Init(args) => init::init(&env, args),
+        Cmd::Site { site, clear: _ } => commands::site(&env, site.as_deref()),
         Cmd::Help { topic: None } => Answer::text(help.index().expect("checked")),
         Cmd::Help { topic: Some(topic) } => match help.topic_help(&topic) {
             Ok(markdown) => Answer::text(markdown),
