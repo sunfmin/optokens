@@ -5,7 +5,6 @@
 
 use crate::account::{self, Env};
 use crate::cli::Answer;
-use crate::commands::fresh_link;
 use crate::link::{self, Input};
 use crate::refusal::Refusal;
 use crate::secret::{DEFAULT_ACCOUNT, Kind, Name, Secret, Values};
@@ -107,9 +106,10 @@ fn enter(env: &Env, vault: &str) -> Result<String, Vec<Refusal>> {
     let about = format!(
         "The token of the 1Password service account optokens reaches the vault `{name}` as. It is written to this host's token file, which only its owner may read."
     );
-    let link = fresh_link("optokens init", Some(&about), vec![field]);
     let what = format!("the 1Password service account token for the vault `{name}`");
-    let values = endpoint.serve(link, &what, "init").map_err(|r| vec![r])?;
+    let values = endpoint
+        .serve("optokens init", Some(&about), vec![field], &what, "init")
+        .map_err(|r| vec![r])?;
     Ok(values
         .into_values()
         .next()

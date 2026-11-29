@@ -6,14 +6,13 @@
 use crate::account::Env;
 use crate::cli::Answer;
 use crate::item;
-use crate::link::{self, Input, Link, Token};
+use crate::link::{self, Input};
 use crate::pipe;
 use crate::refusal::Refusal;
 use crate::secret::{self, Field, Kind, Name, Put, Visibility};
 use crate::serve::Endpoint;
 use crate::store::{Store, Writes};
 use serde_json::{Value, json};
-use std::time::{Duration, SystemTime};
 
 // `put`'s command line; its help is the manual's.
 #[derive(clap::Args)]
@@ -66,10 +65,6 @@ pub fn put(env: &Env, args: PutArgs, terminal: bool, read: impl FnOnce() -> Vec<
 fn labels(list: &str) -> Vec<String> {
     list.split(',').map(|l| l.trim().to_string()).collect()
 }
-
-/// The environment variable a test sets to shorten a link's lifetime, in
-/// milliseconds; the manual does not list it.
-const TEST_LIFETIME: &str = "OPTOKENS_TEST_LINK_LIFETIME_MS";
 
 fn put_secret(
     env: &Env,
@@ -149,7 +144,7 @@ fn put_secret(
     // Staged, the write is based on the Copy as held; with `--now` it
     // syncs first, and when 1Password cannot be reached goes on from the
     // Copy and stays staged.
-    let mut store = to_write(env, args.now)?;
+    let mut store = Store::to_write(env, args.now)?;
     let found = store.held(&name).map_err(|r| vec![r])?;
     let existing = found.as_ref().map(|f| &f.secret);
     let single = bare && (!annotated || existing.is_none());
@@ -175,9 +170,11 @@ fn put_secret(
     // the placeholders of what is merged.
     let mut merged = secret::merge(&name, existing, &put)?;
     if let Some(endpoint) = endpoint {
-        let link = link_for(&name, existing, &put, &asked);
+        let (description, fields) = asked_on_link(existing, &put, &asked);
         let what = format!("the secret for {} / {}", name.service(), name.account());
-        let mut values = endpoint.serve(link, &what, "put").map_err(|r| vec![r])?;
+        let mut values = endpoint
+            .serve(&name.to_string(), description, fields, &what, "put")
+            .map_err(|r| vec![r])?;
         match &mut merged.values {
             secret::Values::Single(value) => {
                 *value = values.pop_first().map(|(_, v)| v).unwrap_or_default()
@@ -210,10 +207,14 @@ fn put_secret(
     }))
 }
 
-/// The link that asks for the `asked` Fields (a plain one's input showing
-/// what is typed), or the bare `put`'s one value, and shows each stored Field
-/// this `put` keeps as already set.
-fn link_for(name: &Name, existing: Option<&secret::Secret>, put: &Put, asked: &[String]) -> Link {
+/// The link's description and Fields: the `asked` Fields (a plain one's
+/// input showing what is typed), or the bare `put`'s one value, and each
+/// stored Field this `put` keeps, shown as already set.
+fn asked_on_link<'a>(
+    existing: Option<&'a secret::Secret>,
+    put: &'a Put,
+    asked: &[String],
+) -> (Option<&'a str>, Vec<link::Field>) {
     let kept = match existing.map(|e| &e.values) {
         Some(secret::Values::Fields(stored)) => stored
             .iter()
@@ -248,50 +249,7 @@ fn link_for(name: &Name, existing: Option<&secret::Secret>, put: &Put, asked: &[
         .description
         .as_deref()
         .or_else(|| existing.and_then(|e| e.description.as_deref()));
-    fresh_link(&name.to_string(), description, fields)
-}
-
-/// A link made now, with a fresh token, for [`link::LIFETIME`] (a test's
-/// `OPTOKENS_TEST_LINK_LIFETIME_MS` shortens it).
-pub fn fresh_link(title: &str, description: Option<&str>, fields: Vec<link::Field>) -> Link {
-    let lifetime = std::env::var(TEST_LIFETIME)
-        .ok()
-        .and_then(|ms| ms.parse().ok())
-        .map_or(link::LIFETIME, Duration::from_millis);
-    Link::new(
-        title,
-        description,
-        fields,
-        Token::fresh(),
-        SystemTime::now(),
-        lifetime,
-    )
-}
-
-/// The vault's Store for `put` and `rm`: staged, as held; or with `now`
-/// writing through, synced first, or, when 1Password cannot be reached,
-/// as held.
-fn to_write(env: &Env, now: bool) -> Result<Store, Vec<Refusal>> {
-    if !now {
-        return Store::open(env, Writes::Staged);
-    }
-    let mut store = Store::open(env, Writes::Now)?;
-    store.sync_to_write().map_err(|r| vec![r])?;
-    Ok(store)
-}
-
-/// The vault's Store, staged, synced first when `fresh` (`--fresh`),
-/// which pushes what is staged.
-fn opened(env: &Env, fresh: bool) -> Result<Store, Vec<Refusal>> {
-    synced(Store::open(env, Writes::Staged)?, fresh)
-}
-
-/// `store`, synced first when `fresh`, failing when that Sync fails.
-fn synced(mut store: Store, fresh: bool) -> Result<Store, Vec<Refusal>> {
-    if fresh && let Err(e) = store.sync() {
-        return Err(vec![store.refused(e)]);
-    }
-    Ok(store)
+    (description, fields)
 }
 
 /// `name`'s Secret from the vault, or the refusal that it is not there.
@@ -302,7 +260,7 @@ fn found(
     fresh: bool,
 ) -> Result<(Name, secret::Secret), Vec<Refusal>> {
     let name = Name::new(service, account).map_err(|r| vec![r])?;
-    let mut store = opened(env, fresh)?;
+    let mut store = Store::to_read(env, fresh)?;
     match store.find(&name).map_err(|r| vec![r])? {
         Some(found) => Ok((name, found.secret)),
         None => Err(vec![not_found(&name)]),
@@ -351,7 +309,7 @@ pub fn env(env: &Env, service: &str, account: &str, fresh: bool) -> Answer {
 
 /// Every Secret, never a value.
 pub fn list(env: &Env, fresh: bool) -> Answer {
-    match opened(env, fresh).and_then(|mut store| store.all()) {
+    match Store::to_read(env, fresh).and_then(|mut store| store.all()) {
         Ok(all) => Answer::json(&json!({
             "secrets": all.iter().map(|(n, s, pending)| {
                 let mut summary = secret::summary(n, s);
@@ -384,7 +342,10 @@ fn moved(
     let old = Name::new(from.0, from.1).map_err(|r| vec![r])?;
     let new = Name::new(to.0, to.1).map_err(|r| vec![r])?;
     let writes = if now { Writes::Now } else { Writes::Staged };
-    let mut store = synced(Store::open(env, writes)?, now)?;
+    let mut store = Store::open(env, writes)?;
+    if now {
+        store.synced().map_err(|r| vec![r])?;
+    }
     let found = store.held(&old).map_err(|r| vec![r])?;
     let found = found.ok_or_else(|| vec![not_found(&old)])?;
     if store.held(&new).map_err(|r| vec![r])?.is_some() {
@@ -406,7 +367,7 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
     let removed = Name::new(service, account)
         .map_err(|r| vec![r])
         .and_then(|name| {
-            let mut store = to_write(env, now)?;
+            let mut store = Store::to_write(env, now)?;
             let found = store.held(&name).map_err(|r| vec![r])?;
             let mut pending = false;
             if let Some(found) = &found {
