@@ -64,6 +64,11 @@ pub fn put(env: &Env, args: PutArgs, terminal: bool, read: impl FnOnce() -> Vec<
     }
 }
 
+/// What a flag parsed to; its refusal pushed onto `faults`.
+fn parsed<T>(parse: Option<Result<T, Refusal>>, faults: &mut Vec<Refusal>) -> Option<T> {
+    parse?.map_err(|refusal| faults.push(refusal)).ok()
+}
+
 /// A comma-separated list of labels, each trimmed.
 fn labels(list: &str) -> Vec<String> {
     list.split(',').map(|l| l.trim().to_string()).collect()
@@ -86,22 +91,8 @@ fn put_secret(
             Err(refusal) => faults.push(refusal),
         }
     }
-    let meta = match args.meta.as_deref().map(secret::parse_meta) {
-        Some(Ok(meta)) => Some(meta),
-        Some(Err(refusal)) => {
-            faults.push(refusal);
-            None
-        }
-        None => None,
-    };
-    let sites = match args.sites.as_deref().map(secret::parse_sites) {
-        Some(Ok(sites)) => Some(sites),
-        Some(Err(refusal)) => {
-            faults.push(refusal);
-            None
-        }
-        None => None,
-    };
+    let meta = parsed(args.meta.as_deref().map(secret::parse_meta), &mut faults);
+    let sites = parsed(args.sites.as_deref().map(secret::parse_sites), &mut faults);
     let asked = args.fields.as_deref().map(labels).unwrap_or_default();
     let shown = args.show.as_deref().map(labels).unwrap_or_default();
     let unasked: Vec<&String> = shown.iter().filter(|l| !asked.contains(l)).collect();
@@ -407,11 +398,7 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
 
 /// Sets this host's Site to `site`, or with `None` clears it.
 pub fn site(env: &Env, site: Option<&str>) -> Answer {
-    let set = match site {
-        Some(raw) => secret::parse_site(raw, "the Site").map(Some),
-        None => Ok(None),
-    };
-    match set.and_then(|site| account::save_site(env, site.as_deref())) {
+    match account::save_site(env, site) {
         Ok((site, changed)) => Answer::json(&json!({
             "site": site.as_ref().map(|s| &s.name),
             "file": site.as_ref().map(|s| &s.file),

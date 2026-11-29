@@ -317,15 +317,12 @@ pub fn readable(name: &Name, secret: &Secret, host: Option<&str>) -> Result<(), 
         Some(site) => format!("this host's Site is `{site}`"),
         None => "this host has no Site".to_string(),
     };
+    let shown = sites.shown();
     Err(Refusal::of(
         &Fault::WrongSite,
+        format!("`{name}` may be read only on the Sites {shown}, and {here}"),
         format!(
-            "`{name}` may be read only on the Sites {}, and {here}",
-            sites.shown()
-        ),
-        format!(
-            "if this host is in {}, run `optokens site {}`; otherwise read `{name}` on a host that is",
-            sites.shown(),
+            "if this host is in {shown}, run `optokens site {}`; otherwise read `{name}` on a host that is",
             sites.0[0]
         ),
     ))

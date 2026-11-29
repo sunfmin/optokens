@@ -191,7 +191,7 @@ pub fn vault(env: &Env) -> Result<Vault, Refusal> {
 }
 
 /// This host's Site, as a person declared it, and the file that holds it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Site {
     pub name: String,
     pub file: PathBuf,
@@ -208,7 +208,8 @@ pub fn site(env: &Env) -> Result<Option<Site>, Refusal> {
 }
 
 /// Writes `site` into the site file, or with `None` removes it; and whether
-/// that changed it. The config directory is made as [`save`] makes it.
+/// that changed it. Refused, writing nothing, when `site` is no Site. The
+/// config directory is made as [`save`] makes it.
 pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), Refusal> {
     let dir = config_dir(env)?;
     let file = dir.join(SITE_FILE);
@@ -221,6 +222,7 @@ pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), 
     };
     match site {
         Some(name) => {
+            crate::secret::parse_site(name, "the Site")?;
             let changed = before.as_deref().map(str::trim) != Some(name);
             if changed {
                 make_private_dir(&dir).map_err(cannot)?;
