@@ -1,0 +1,39 @@
+{
+  "tree": "2d27cad8b2615bfc43a0985ebc6692af6ab3d7f7+d1fba762150c532c",
+  "picker": "codex:01a22597-285e-7430-bf1e-1d089f1c4c1e:default",
+  "author": "claude-code:f47e4aed-49a8-5517-b85e-944454c136dc:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/secret.rs:350:55: replace == with != in is_env_name",
+        "why": "Names beginning with a letter pass either comparison, so surviving tests may miss that a leading underscore is rejected and a leading digit is accepted.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/secret.rs:445:58: replace == with != in merge",
+        "why": "The deleted test checked an overwrite and an append in the same merge while preserving the untouched field's position.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/secret.rs:596:53: replace || with && in shell_word",
+        "why": "Changing which values are emitted bare can preserve shell round trips, so the retained property may miss a change in export text.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/store.rs:109:9: replace Store::synced -> Result<(), Refusal> with Ok(())",
+        "why": "A warm copy can make a fresh read or immediate move look successful even when it skips synchronization and suppresses its refusal.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "src/secret.rs:640: put_upserts_the_fields_it_names_and_keeps_the_rest_in_order"
+    ]
+  },
+  "added_lines": 90
+}
