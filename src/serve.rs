@@ -15,7 +15,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use std::ffi::OsStr;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,26 +35,35 @@ const IO_BOUND: Duration = Duration::from_secs(10);
 const HEAD_MAX: usize = 16 * 1024;
 const BODY_MAX: usize = 64 * 1024;
 
-/// The tailnet address, bound, and the `tailscale` that named it.
+/// The tailnet address, bound, its port, and the `tailscale` that named it.
 pub struct Endpoint {
     tailscale: PathBuf,
     listener: TcpListener,
+    address: SocketAddr,
 }
 
 impl Endpoint {
     /// Binds the tailnet address `tailscale ip` names that is on this host,
-    /// IPv4 first; an address is on this host when it can be bound. Refused,
-    /// naming what is missing, when there is none.
+    /// IPv4 first; an address is on this host when it can be bound and its
+    /// port read back. Refused, naming what is missing, when there is none.
     pub fn open(path: Option<&OsStr>) -> Result<Endpoint, Refusal> {
         let Some(tailscale) = program::find(tailscale::PROGRAM, path) else {
             return Err(link::nothing_stored(tailscale_missing()));
         };
         let answer = ask(&tailscale, tailscale::IP, ASK_BOUND)
             .map_err(|why| link::nothing_stored(no_tailnet_address(&why)))?;
-        let listener = link::listen_address(|a| TcpListener::bind((a, 0)).ok(), Some(&answer))?;
+        let (listener, address) = link::listen_address(
+            |a| {
+                let listener = TcpListener::bind((a, 0)).ok()?;
+                let address = listener.local_addr().ok()?;
+                Some((listener, address))
+            },
+            Some(&answer),
+        )?;
         Ok(Endpoint {
             tailscale,
             listener,
+            address,
         })
     }
 
@@ -80,7 +89,7 @@ impl Endpoint {
             .map_or(link::LIFETIME, Duration::from_millis);
         let now = SystemTime::now();
         let link = Link::new(title, description, fields, Token::fresh(), now, lifetime);
-        let address = self.listener.local_addr().map_err(io_refusal)?;
+        let address = self.address;
         let port = address.port();
         let (url, tls) = match link::scheme(certificate(&self.tailscale), &user()) {
             Scheme::Https((domain, config)) => (
@@ -149,13 +158,6 @@ fn expired(title: &str, command: &str, reached: bool) -> Refusal {
         ),
         fix,
     )
-}
-
-fn io_refusal(e: std::io::Error) -> Refusal {
-    link::nothing_stored(Refusal::new(
-        format!("the bound tailnet address: {e}"),
-        "run `optokens doctor`",
-    ))
 }
 
 /// `tailscale <args>`'s stdout, or why it gave none.

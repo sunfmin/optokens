@@ -1,0 +1,13 @@
+{
+  "tip": "76b6fbb82074d6a7df2845d32afb37e5e7863910",
+  "from": "ea57a9afed4321ff3b487897f12ee85a3309971f",
+  "pool": 1,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/standin.rs:61:9: replace Standin::record -> Result<(), Failure> with Ok(())",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
