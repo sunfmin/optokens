@@ -144,7 +144,7 @@ fn put_secret(
     // Staged, the write is based on the Copy as held; with `--now` it
     // syncs first, and when 1Password cannot be reached goes on from the
     // Copy and stays staged.
-    let mut store = to_write(env, args.now)?;
+    let mut store = Store::to_write(env, args.now)?;
     let found = store.held(&name).map_err(|r| vec![r])?;
     let existing = found.as_ref().map(|f| &f.secret);
     let single = bare && (!annotated || existing.is_none());
@@ -252,32 +252,6 @@ fn asked_on_link<'a>(
     (description, fields)
 }
 
-/// The vault's Store for `put` and `rm`: staged, as held; or with `now`
-/// writing through, synced first, or, when 1Password cannot be reached,
-/// as held.
-fn to_write(env: &Env, now: bool) -> Result<Store, Vec<Refusal>> {
-    if !now {
-        return Store::open(env, Writes::Staged);
-    }
-    let mut store = Store::open(env, Writes::Now)?;
-    store.sync_to_write().map_err(|r| vec![r])?;
-    Ok(store)
-}
-
-/// The vault's Store, staged, synced first when `fresh` (`--fresh`),
-/// which pushes what is staged.
-fn opened(env: &Env, fresh: bool) -> Result<Store, Vec<Refusal>> {
-    synced(Store::open(env, Writes::Staged)?, fresh)
-}
-
-/// `store`, synced first when `fresh`, failing when that Sync fails.
-fn synced(mut store: Store, fresh: bool) -> Result<Store, Vec<Refusal>> {
-    if fresh && let Err(e) = store.sync() {
-        return Err(vec![store.refused(e)]);
-    }
-    Ok(store)
-}
-
 /// `name`'s Secret from the vault, or the refusal that it is not there.
 fn found(
     env: &Env,
@@ -286,7 +260,7 @@ fn found(
     fresh: bool,
 ) -> Result<(Name, secret::Secret), Vec<Refusal>> {
     let name = Name::new(service, account).map_err(|r| vec![r])?;
-    let mut store = opened(env, fresh)?;
+    let mut store = Store::to_read(env, fresh)?;
     match store.find(&name).map_err(|r| vec![r])? {
         Some(found) => Ok((name, found.secret)),
         None => Err(vec![not_found(&name)]),
@@ -335,7 +309,7 @@ pub fn env(env: &Env, service: &str, account: &str, fresh: bool) -> Answer {
 
 /// Every Secret, never a value.
 pub fn list(env: &Env, fresh: bool) -> Answer {
-    match opened(env, fresh).and_then(|mut store| store.all()) {
+    match Store::to_read(env, fresh).and_then(|mut store| store.all()) {
         Ok(all) => Answer::json(&json!({
             "secrets": all.iter().map(|(n, s, pending)| {
                 let mut summary = secret::summary(n, s);
@@ -368,7 +342,10 @@ fn moved(
     let old = Name::new(from.0, from.1).map_err(|r| vec![r])?;
     let new = Name::new(to.0, to.1).map_err(|r| vec![r])?;
     let writes = if now { Writes::Now } else { Writes::Staged };
-    let mut store = synced(Store::open(env, writes)?, now)?;
+    let mut store = Store::open(env, writes)?;
+    if now {
+        store.synced().map_err(|r| vec![r])?;
+    }
     let found = store.held(&old).map_err(|r| vec![r])?;
     let found = found.ok_or_else(|| vec![not_found(&old)])?;
     if store.held(&new).map_err(|r| vec![r])?.is_some() {
@@ -390,7 +367,7 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
     let removed = Name::new(service, account)
         .map_err(|r| vec![r])
         .and_then(|name| {
-            let mut store = to_write(env, now)?;
+            let mut store = Store::to_write(env, now)?;
             let found = store.held(&name).map_err(|r| vec![r])?;
             let mut pending = false;
             if let Some(found) = &found {

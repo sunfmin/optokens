@@ -48,6 +48,27 @@ impl Store {
         Ok(Store::new(&token, vault.name, &dir, writes))
     }
 
+    /// The Store for a read: staged, synced first when `fresh` (`--fresh`),
+    /// which pushes what is staged, and refused when that Sync fails.
+    pub fn to_read(env: &Env, fresh: bool) -> Result<Store, Vec<Refusal>> {
+        let mut store = Store::open(env, Writes::Staged)?;
+        if fresh {
+            store.synced().map_err(|r| vec![r])?;
+        }
+        Ok(store)
+    }
+
+    /// The Store for `put` and `rm`: staged, as held; or with `now` writing
+    /// through, synced first ([`Store::sync_to_write`]).
+    pub fn to_write(env: &Env, now: bool) -> Result<Store, Vec<Refusal>> {
+        if !now {
+            return Store::open(env, Writes::Staged);
+        }
+        let mut store = Store::open(env, Writes::Now)?;
+        store.sync_to_write().map_err(|r| vec![r])?;
+        Ok(store)
+    }
+
     /// The vault `vault`, reached with `token`, its Copy in `dir`, its
     /// writes staged or through.
     pub fn new(token: &Token, vault: String, dir: &Path, writes: Writes) -> Store {
@@ -81,6 +102,11 @@ impl Store {
     /// `--fresh`, and before a `--now` write. opcore's error as it is, so `init` tells `Error::NoVault` apart.
     pub fn sync(&mut self) -> Result<(), Error> {
         self.copy.sync()
+    }
+
+    /// [`Store::sync`], its failure refused.
+    pub fn synced(&mut self) -> Result<(), Refusal> {
+        self.copy.sync().map_err(|e| self.refused(e))
     }
 
     /// The Sync before a `--now` `put` or `rm`. When it cannot reach
