@@ -50,7 +50,7 @@ fn get(host: &Host, args: &[&str]) -> Ran {
 fn fields_over_plain_http_store_once_and_a_second_post_is_gone() {
     const MARKER: &str = "MARKER-5c1e-through-the-link";
     let host = tailnet(no_cert(), json!([]));
-    host.watch();
+    host.watch(&[MARKER]);
     let waiting = start(
         &host,
         &[
@@ -146,10 +146,7 @@ fn fields_over_plain_http_store_once_and_a_second_post_is_gone() {
         .iter()
         .filter(|c| c["program"] == "core")
     {
-        let ps = call["seen"]["ps"].as_str().unwrap();
-        assert!(ps.contains("optokens"), "{ps}");
-        assert!(!ps.contains(MARKER), "a value in a command line: {ps}");
-        assert!(!call["seen"]["tmp"].to_string().contains(MARKER), "{call}");
+        common::unseen(call);
     }
     assert!(host.core_calls().contains(&"ItemsCreateAll".to_string()));
     for (path, bytes) in host.config_files() {

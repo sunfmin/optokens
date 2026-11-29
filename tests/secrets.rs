@@ -573,7 +573,7 @@ fn a_single_value_is_got_bare_and_never_exported() {
 fn a_value_is_in_no_command_line_and_no_temporary_file() {
     const MARKER: &str = "MARKER-7f3a9c-never-in-argv";
     let host = host();
-    host.watch();
+    host.watch(&[MARKER, TOKEN.1]);
     let put = piped(
         &host,
         &[
@@ -625,16 +625,43 @@ fn a_value_is_in_no_command_line_and_no_temporary_file() {
     let calls = calls.as_array().unwrap();
     assert!(calls.len() >= 7, "{calls:?}");
     for call in calls {
-        let ps = call["seen"]["ps"].as_str().unwrap();
-        // ps saw the processes: optokens itself among them.
-        assert!(ps.contains("optokens"), "{ps}");
-        assert!(!ps.contains("MARKER"), "a value in a command line: {ps}");
-        assert!(!ps.contains(TOKEN.1), "the token in a command line: {ps}");
-        assert!(
-            !call["seen"]["tmp"].to_string().contains("MARKER"),
-            "a value in a temporary file: {call}"
-        );
+        common::unseen(call);
     }
+}
+
+/// The watch the promise above stands on finds a value where it is: in a
+/// command line, in a file's name or text under `TMPDIR`, however deep.
+#[test]
+fn the_watch_finds_a_value_in_a_command_line_and_a_temporary_file() {
+    // Its own, so a copy of this test running beside it is not seen.
+    let marker = format!("MARKER-2b8e-left-out-{}", std::process::id());
+    let marker = marker.as_str();
+    let host = host();
+    host.watch(&[marker]);
+    let deep = host.dir.path().join("tmp/a/b");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::write(deep.join("holds"), format!("x{marker}x")).unwrap();
+    std::fs::write(deep.join(marker), "").unwrap();
+    std::fs::write(deep.join("clean"), "nothing").unwrap();
+    // Two commands, so `sh` stays itself, the marker its `$0`; it waits on
+    // a pipe, and no child of its outlives it.
+    let mut leak = std::process::Command::new("sh")
+        .args(["-c", "read _; :", marker])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    assert_eq!(run(&host, &["list"]).code, 0);
+    leak.kill().unwrap();
+    leak.wait().unwrap();
+    let calls = host.calls();
+    let found = &calls[0]["seen"]["found"];
+    let tmp = |name: &str| format!("tmp: {}", deep.join(name).display());
+    let mut want = vec![format!("ps: sh -c read _; : {marker}")];
+    want.extend([tmp("holds"), tmp(marker)]);
+    let mut got: Vec<String> = serde_json::from_value(found.clone()).unwrap();
+    got.sort();
+    want.sort();
+    assert_eq!(got, want, "{calls}");
 }
 
 #[test]

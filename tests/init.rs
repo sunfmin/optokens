@@ -65,7 +65,7 @@ fn files(host: &Host) -> Vec<String> {
 
 #[test]
 fn the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run_is_the_same() {
-    let host = host(json!({ "watch": true }));
+    let host = host(json!({ "watch": ["MARKER"] }));
     // An older, open token file and directory, which init replaces.
     let old = host.token_file(0o644);
     std::fs::set_permissions(host.config(), std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -121,12 +121,7 @@ fn the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run
     for call in host.calls().as_array().unwrap() {
         assert!(!call["args"].to_string().contains("MARKER"), "{call}");
         if call["program"] == "core" {
-            let ps = call["seen"]["ps"].as_str().unwrap();
-            assert!(ps.contains("optokens") && !ps.contains("MARKER"), "{ps}");
-            assert!(
-                !call["seen"]["tmp"].to_string().contains("MARKER"),
-                "{call}"
-            );
+            common::unseen(call);
         } else {
             assert_eq!(
                 call["token_in_env"], false,
