@@ -16,13 +16,15 @@
 //!   section `fields` emptied;
 //! - `core.hang_ms`: each item call waits this long before it answers;
 //! - `core.released`: each client id released, in order;
-//! - `core.watch`: true to record `seen` on each call (every process's
-//!   command line is large, and each call loads and saves the whole state);
+//! - `core.watch`: the strings to look for, on each call, where any process
+//!   could see them: in every command line (`ps`) and every file under
+//!   `TMPDIR`, its path or what it holds;
 //! - `calls`: every call, `{ "program": "core", "method", "ids", "seen",
-//!   "failed" }`, where `seen` (only under `core.watch`) is what any process
-//!   could see then: every command line (`ps`) and every file under `TMPDIR`,
-//!   and `failed` is true for a call it refused (which spends none of the
-//!   Budget).
+//!   "failed" }`, where `seen` (only under `core.watch`) is what that look
+//!   found, `{ "processes", "optokens", "found" }`: how many command lines
+//!   `ps` listed, whether one names optokens, and each place a string was
+//!   seen (`"ps: <command line>"`, `"tmp: <path>"`); `failed` is true for a
+//!   call it refused (which spends none of the Budget).
 //!
 //! As the real Core does, it answers an item's fields sorted by id, a field
 //! in no section with the section id `""`, and that unnamed section.
@@ -59,8 +61,9 @@ impl Standin {
     /// the error injected for it.
     fn record(&self, state: &mut Value, method: &str, ids: &Value) -> Result<(), Failure> {
         let mut call = json!({ "program": "core", "method": method, "ids": ids });
-        if state["core"]["watch"] == true {
-            call["seen"] = seen();
+        if let Some(watch) = state["core"]["watch"].as_array() {
+            let needles: Vec<&str> = watch.iter().filter_map(Value::as_str).collect();
+            call["seen"] = seen(&needles);
         }
         match state["calls"].as_array_mut() {
             Some(calls) => calls.push(call),
@@ -265,28 +268,46 @@ fn sort(item: &mut Item) {
     }
 }
 
-/// Every process's command line, and every file under `TMPDIR` with what it holds.
-fn seen() -> Value {
+/// Where any of `needles` is seen: in a process's command line, or in the
+/// path or text of a file under `TMPDIR`. Only those places are kept, not
+/// every command line: the state is loaded and saved on each call.
+fn seen(needles: &[&str]) -> Value {
     let ps = std::process::Command::new("/bin/ps")
         .args(["-A", "-ww", "-o", "args="])
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_else(|e| format!("ps failed: {e}"));
-    let mut files = Vec::new();
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    let has = |text: &str| needles.iter().any(|n| text.contains(n));
+    let (ps, mut found) = match ps {
+        Ok(ps) => {
+            let found = (ps.lines().filter(|l| has(l)))
+                .map(|l| format!("ps: {l}"))
+                .collect();
+            (ps, found)
+        }
+        Err(e) => (String::new(), vec![format!("ps failed: {e}")]),
+    };
     if let Some(tmp) = std::env::var_os("TMPDIR") {
-        walk(Path::new(&tmp), &mut files);
+        walk(Path::new(&tmp), &mut |path, text| {
+            if has(&path.to_string_lossy()) || has(text) {
+                found.push(format!("tmp: {}", path.display()));
+            }
+        });
     }
-    json!({ "ps": ps, "tmp": files })
+    json!({
+        "processes": ps.lines().count(),
+        "optokens": ps.contains("optokens"),
+        "found": found,
+    })
 }
 
-fn walk(dir: &Path, files: &mut Vec<Value>) {
+fn walk(dir: &Path, each: &mut dyn FnMut(&Path, &str)) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
         if path.is_dir() {
-            walk(&path, files);
+            walk(&path, each);
         } else {
             let text = std::fs::read(&path).map(|b| String::from_utf8_lossy(&b).into_owned());
-            files.push(json!({ "path": path, "text": text.unwrap_or_default() }));
+            each(&path, &text.unwrap_or_default());
         }
     }
 }

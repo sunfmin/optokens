@@ -66,12 +66,12 @@ impl Host {
         host
     }
 
-    /// Has the stand-in Core record, on each call from now on, what any
-    /// process could see (`seen`: `ps` and `TMPDIR`), for a test of the
-    /// promise that a value is in neither.
-    pub fn watch(&self) {
+    /// Has the stand-in Core look, on each call from now on, for `needles`
+    /// where any process could see them (`seen`: `ps` and `TMPDIR`), for a
+    /// test of the promise that a value is in neither.
+    pub fn watch(&self, needles: &[&str]) {
         let mut state = self.state();
-        state["core"]["watch"] = json!(true);
+        state["core"]["watch"] = json!(needles);
         self.set_state(&state);
     }
 
@@ -323,4 +323,18 @@ pub fn first_synced(more: &[&str]) -> Vec<String> {
 /// [`SYNC`] and then `more`.
 pub fn synced(more: &[&str]) -> Vec<String> {
     SYNC.iter().chain(more).map(|c| c.to_string()).collect()
+}
+
+/// Asserts that the Core's call `call` saw the processes, optokens among
+/// them, and that what it watched for was in no command line and no file
+/// under `TMPDIR`.
+pub fn unseen(call: &Value) {
+    let seen = &call["seen"];
+    assert!(seen["processes"].as_u64().unwrap() > 1, "{call}");
+    assert_eq!(seen["optokens"], true, "ps saw optokens itself: {call}");
+    assert_eq!(
+        seen["found"],
+        json!([]),
+        "in a command line or a temporary file: {call}"
+    );
 }
