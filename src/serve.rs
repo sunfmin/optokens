@@ -5,7 +5,7 @@
 //! caller in memory, and are never printed, logged or written to a file.
 
 use crate::doctor::{no_tailnet_address, tailscale_missing};
-use crate::link::{self, Link, Request, Response, Scheme, Values};
+use crate::link::{self, Link, Request, Response, Scheme, Token, Values};
 use crate::program;
 use crate::refusal::Refusal;
 use crate::secret::Fault;
@@ -22,6 +22,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, SystemTime};
 
+/// The environment variable a test sets to shorten a link's lifetime, in
+/// milliseconds; the manual does not list it.
+const TEST_LIFETIME: &str = "OPTOKENS_TEST_LINK_LIFETIME_MS";
 /// How long `tailscale ip` and `status` have to answer.
 const ASK_BOUND: Duration = Duration::from_secs(10);
 /// How long `tailscale cert` has: it may reach Let's Encrypt.
@@ -55,13 +58,28 @@ impl Endpoint {
         })
     }
 
-    /// Serves `link` until its one submission, which it answers, or its
-    /// expiry, refused as `link_expired` with the fix of running `command`
+    /// Serves a fresh link, titled `title` and asking for `fields`, until its
+    /// one submission, which it answers, or its expiry after
+    /// [`link::LIFETIME`] (a test's `OPTOKENS_TEST_LINK_LIFETIME_MS` shortens
+    /// it), refused as `link_expired` with the fix of running `command`
     /// again, and of `optokens doctor` first when no connection reached it.
     /// It prints the link on stderr first, saying it is to enter `what`, with
     /// why it is plain HTTP when it is. Later requests are answered "already
     /// used" until optokens exits.
-    pub fn serve(self, link: Link, what: &str, command: &str) -> Result<Values, Refusal> {
+    pub fn serve(
+        self,
+        title: &str,
+        description: Option<&str>,
+        fields: Vec<link::Field>,
+        what: &str,
+        command: &str,
+    ) -> Result<Values, Refusal> {
+        let lifetime = std::env::var(TEST_LIFETIME)
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(link::LIFETIME, Duration::from_millis);
+        let now = SystemTime::now();
+        let link = Link::new(title, description, fields, Token::fresh(), now, lifetime);
         let address = self.listener.local_addr().map_err(io_refusal)?;
         let port = address.port();
         let (url, tls) = match link::scheme(certificate(&self.tailscale), &user()) {

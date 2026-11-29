@@ -6,14 +6,13 @@
 use crate::account::Env;
 use crate::cli::Answer;
 use crate::item;
-use crate::link::{self, Input, Link, Token};
+use crate::link::{self, Input};
 use crate::pipe;
 use crate::refusal::Refusal;
 use crate::secret::{self, Field, Kind, Name, Put, Visibility};
 use crate::serve::Endpoint;
 use crate::store::{Store, Writes};
 use serde_json::{Value, json};
-use std::time::{Duration, SystemTime};
 
 // `put`'s command line; its help is the manual's.
 #[derive(clap::Args)]
@@ -66,10 +65,6 @@ pub fn put(env: &Env, args: PutArgs, terminal: bool, read: impl FnOnce() -> Vec<
 fn labels(list: &str) -> Vec<String> {
     list.split(',').map(|l| l.trim().to_string()).collect()
 }
-
-/// The environment variable a test sets to shorten a link's lifetime, in
-/// milliseconds; the manual does not list it.
-const TEST_LIFETIME: &str = "OPTOKENS_TEST_LINK_LIFETIME_MS";
 
 fn put_secret(
     env: &Env,
@@ -175,9 +170,11 @@ fn put_secret(
     // the placeholders of what is merged.
     let mut merged = secret::merge(&name, existing, &put)?;
     if let Some(endpoint) = endpoint {
-        let link = link_for(&name, existing, &put, &asked);
+        let (description, fields) = asked_on_link(existing, &put, &asked);
         let what = format!("the secret for {} / {}", name.service(), name.account());
-        let mut values = endpoint.serve(link, &what, "put").map_err(|r| vec![r])?;
+        let mut values = endpoint
+            .serve(&name.to_string(), description, fields, &what, "put")
+            .map_err(|r| vec![r])?;
         match &mut merged.values {
             secret::Values::Single(value) => {
                 *value = values.pop_first().map(|(_, v)| v).unwrap_or_default()
@@ -210,10 +207,14 @@ fn put_secret(
     }))
 }
 
-/// The link that asks for the `asked` Fields (a plain one's input showing
-/// what is typed), or the bare `put`'s one value, and shows each stored Field
-/// this `put` keeps as already set.
-fn link_for(name: &Name, existing: Option<&secret::Secret>, put: &Put, asked: &[String]) -> Link {
+/// The link's description and Fields: the `asked` Fields (a plain one's
+/// input showing what is typed), or the bare `put`'s one value, and each
+/// stored Field this `put` keeps, shown as already set.
+fn asked_on_link<'a>(
+    existing: Option<&'a secret::Secret>,
+    put: &'a Put,
+    asked: &[String],
+) -> (Option<&'a str>, Vec<link::Field>) {
     let kept = match existing.map(|e| &e.values) {
         Some(secret::Values::Fields(stored)) => stored
             .iter()
@@ -248,24 +249,7 @@ fn link_for(name: &Name, existing: Option<&secret::Secret>, put: &Put, asked: &[
         .description
         .as_deref()
         .or_else(|| existing.and_then(|e| e.description.as_deref()));
-    fresh_link(&name.to_string(), description, fields)
-}
-
-/// A link made now, with a fresh token, for [`link::LIFETIME`] (a test's
-/// `OPTOKENS_TEST_LINK_LIFETIME_MS` shortens it).
-pub fn fresh_link(title: &str, description: Option<&str>, fields: Vec<link::Field>) -> Link {
-    let lifetime = std::env::var(TEST_LIFETIME)
-        .ok()
-        .and_then(|ms| ms.parse().ok())
-        .map_or(link::LIFETIME, Duration::from_millis);
-    Link::new(
-        title,
-        description,
-        fields,
-        Token::fresh(),
-        SystemTime::now(),
-        lifetime,
-    )
+    (description, fields)
 }
 
 /// The vault's Store for `put` and `rm`: staged, as held; or with `now`
