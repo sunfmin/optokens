@@ -138,7 +138,7 @@ fn put_list_get_env_rm_a_profile() {
     assert_eq!(list.code, 0);
     assert_eq!(
         list.json(),
-        json!({ "secrets": [{ "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null,
+        json!({ "secrets": [{ "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null, "sites": null,
                               "fields": ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"] }] })
     );
     assert!(!list.stdout.contains("tok'en"), "{}", list.stdout);
@@ -151,7 +151,7 @@ fn put_list_get_env_rm_a_profile() {
     let whole = run(&host, &["get", "glm", "--json"]);
     assert_eq!(
         whole.json(),
-        json!({ "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null,
+        json!({ "service": "glm", "account": "default", "kind": "profile", "description": "Claude Code to GLM", "meta": null, "sites": null,
                 "fields": { "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic?a=b",
                             "ANTHROPIC_AUTH_TOKEN": "tok'en $HOME", "ANTHROPIC_MODEL": "glm-4.6" } })
     );
@@ -531,7 +531,7 @@ fn a_single_value_is_got_bare_and_never_exported() {
     assert_eq!((get.code, get.stdout.as_str()), (0, "cf-token"));
     assert_eq!(
         run(&host, &["get", "cloudflare", "--json"]).json(),
-        json!({ "service": "cloudflare", "account": "default", "kind": "static", "description": null, "meta": null, "value": "cf-token" })
+        json!({ "service": "cloudflare", "account": "default", "kind": "static", "description": null, "meta": null, "sites": null, "value": "cf-token" })
     );
     assert_eq!(
         run(&host, &["list"]).json()["secrets"][0]["fields"],
@@ -846,7 +846,7 @@ fn a_secret_titled_with_a_slash_is_found_by_every_command_and_put_retitles_it_in
     assert_eq!(
         run(&host, &["list"]).json(),
         json!({ "secrets": [{ "service": "bark", "account": "default", "kind": "static",
-                              "description": "phone push", "meta": null, "fields": ["URL"] }] })
+                              "description": "phone push", "meta": null, "sites": null, "fields": ["URL"] }] })
     );
     let items = || host.items();
     assert_eq!(
@@ -872,7 +872,7 @@ fn a_secret_titled_with_a_slash_is_found_by_every_command_and_put_retitles_it_in
     assert_eq!(
         run(&host, &["get", "bark", "--json"]).json(),
         json!({ "service": "bark", "account": "default", "kind": "static",
-                "description": "phone push", "meta": null, "fields": { "URL": "https://push/x" } })
+                "description": "phone push", "meta": null, "sites": null, "fields": { "URL": "https://push/x" } })
     );
     let meta: Vec<(String, String)> = items()[0]["fields"]
         .as_array()
@@ -1854,4 +1854,149 @@ fn writes_are_staged_and_push_sends_them_in_one_batch() {
     assert_eq!(calls(&host), synced(&["ItemsGetAll", "ItemsPut"]));
     assert_eq!(host.field_value("changed", "A"), "4");
     assert!(!host.config().join("copy.pending").exists());
+}
+
+/// A Secret with Sites is read by `get` and `env` only on a host whose Site
+/// is one of them; a host with no Site is refused it. `list` shows it
+/// anywhere, and a Secret with no Sites reads as before.
+#[test]
+fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
+    let host = host();
+    let put = run(
+        &host,
+        &[
+            "put",
+            "--now",
+            "claude-ultra",
+            "--kind",
+            "profile",
+            "--sites",
+            "jp",
+            "--set",
+            "CLAUDE_CODE_OAUTH_TOKEN=tok",
+        ],
+    );
+    assert_eq!((put.code, put.stderr.as_str()), (0, ""), "{}", put.stdout);
+    assert_eq!(host.field_value("claude-ultra", "sites"), "jp");
+    assert_eq!(
+        run(&host, &["put", "--now", "open", "--set", "K=v"]).code,
+        0
+    );
+    let get = ["get", "claude-ultra", "--field", "CLAUDE_CODE_OAUTH_TOKEN"];
+    let refused = |ran: Ran, here: &str| {
+        assert_eq!((ran.code, ran.stdout.as_str()), (2, ""), "{}", ran.stderr);
+        let error = ran.error();
+        assert_eq!(kinds(&error), ["wrong_site"]);
+        assert_eq!(
+            error["error"][0]["fault"],
+            format!("`claude-ultra/default` may be read only on the Sites `jp`, and {here}")
+        );
+        assert!(
+            error["error"][0]["fix"]
+                .as_str()
+                .unwrap()
+                .contains("`optokens site jp`")
+        );
+    };
+
+    // No Site: refused, as is `env` and `get --json`.
+    refused(run(&host, &get), "this host has no Site");
+    refused(
+        run(&host, &["env", "claude-ultra"]),
+        "this host has no Site",
+    );
+    refused(
+        run(&host, &["get", "claude-ultra", "--json"]),
+        "this host has no Site",
+    );
+    assert_eq!(run(&host, &["get", "open", "--field", "K"]).stdout, "v");
+
+    // `cn`: refused.
+    let set = run(&host, &["site", "cn"]);
+    assert_eq!(
+        set.json(),
+        json!({ "site": "cn", "file": host.config().join("site"), "changed": true })
+    );
+    refused(run(&host, &get), "this host's Site is `cn`");
+    refused(
+        run(&host, &["env", "claude-ultra"]),
+        "this host's Site is `cn`",
+    );
+    assert_eq!(run(&host, &["env", "open"]).stdout, "export K='v'\n");
+    let list = run(&host, &["list"]).json();
+    assert_eq!(list["secrets"][0]["service"], "claude-ultra");
+    assert_eq!(list["secrets"][0]["sites"], json!(["jp"]));
+    assert_eq!(list["secrets"][1]["sites"], Value::Null);
+    assert_eq!(
+        run(&host, &["doctor"]).json()["found"]["site"],
+        json!({ "name": "cn", "file": host.config().join("site") })
+    );
+
+    // `jp`: read.
+    assert_eq!(run(&host, &["site", "jp"]).json()["changed"], true);
+    assert_eq!(run(&host, &["site", "jp"]).json()["changed"], false);
+    assert_eq!(run(&host, &get).stdout, "tok");
+    assert_eq!(
+        run(&host, &["env", "claude-ultra"]).stdout,
+        "export CLAUDE_CODE_OAUTH_TOKEN='tok'\n"
+    );
+    assert_eq!(
+        run(&host, &["get", "claude-ultra", "--json"]).json()["sites"],
+        json!(["jp"])
+    );
+
+    // Cleared, the host is in no Site again.
+    assert_eq!(
+        run(&host, &["site", "--clear"]).json(),
+        json!({ "site": null, "file": null, "changed": true })
+    );
+    assert_eq!(run(&host, &["doctor"]).json()["found"]["site"], Value::Null);
+    refused(run(&host, &get), "this host has no Site");
+
+    // `--sites ""` clears the Secret's, and it reads anywhere.
+    let cleared = run(&host, &["put", "--now", "claude-ultra", "--sites", ""]);
+    assert_eq!(cleared.json()["changed"], true, "{}", cleared.stdout);
+    assert_eq!(run(&host, &get).stdout, "tok");
+    assert_eq!(
+        run(&host, &["list"]).json()["secrets"][0]["sites"],
+        Value::Null
+    );
+}
+
+#[test]
+fn a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_sites() {
+    let host = host();
+    for bad in [
+        &["site", "Japan"][..],
+        &["put", "x", "--sites", "jp,", "--set", "K=v"],
+    ] {
+        let ran = run(&host, bad);
+        assert_eq!(
+            (ran.code, kinds(&ran.json())),
+            (2, vec!["bad_site"]),
+            "{bad:?}"
+        );
+    }
+    assert!(host.calls().is_null(), "refused before the vault");
+    assert_eq!(
+        run(
+            &host,
+            &["put", "--now", "x", "--sites", "jp", "--set", "K=v"]
+        )
+        .code,
+        0
+    );
+    std::fs::write(host.config().join("site"), "Japan\n").unwrap();
+    let got = run(&host, &["get", "x", "--field", "K"]);
+    assert_eq!((got.code, got.stdout.as_str()), (2, ""));
+    assert_eq!(kinds(&got.error()), ["bad_site"]);
+    let doctor = run(&host, &["doctor"]).json();
+    assert!(
+        doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["kind"] == "bad_site"),
+        "{doctor}"
+    );
 }

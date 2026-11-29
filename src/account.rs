@@ -14,6 +14,8 @@ pub const DEFAULT_VAULT: &str = "optokens";
 /// The token file and the vault file, in the config directory.
 pub const TOKEN_FILE: &str = "token";
 pub const VAULT_FILE: &str = "vault";
+/// The site file, in the config directory: this host's Site.
+pub const SITE_FILE: &str = "site";
 
 /// Why optokens cannot find its service account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, agent_help::Help)]
@@ -186,6 +188,58 @@ pub fn vault(env: &Env) -> Result<Vault, Refusal> {
             file: None,
         },
     })
+}
+
+/// This host's Site, as a person declared it, and the file that holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Site {
+    pub name: String,
+    pub file: PathBuf,
+}
+
+/// The Site the site file names; `None` without one: a host in no Site.
+pub fn site(env: &Env) -> Result<Option<Site>, Refusal> {
+    let file = config_dir(env)?.join(SITE_FILE);
+    let Some(raw) = read(&file, false)? else {
+        return Ok(None);
+    };
+    let name = crate::secret::parse_site(&raw, &format!("the site file `{}`", file.display()))?;
+    Ok(Some(Site { name, file }))
+}
+
+/// Writes `site` into the site file, or with `None` removes it; and whether
+/// that changed it. The config directory is made as [`save`] makes it.
+pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), Refusal> {
+    let dir = config_dir(env)?;
+    let file = dir.join(SITE_FILE);
+    let before = std::fs::read_to_string(&file).ok();
+    let cannot = |e: std::io::Error| {
+        Refusal::new(
+            format!("cannot write `{}`: {e}", file.display()),
+            format!("make {} a directory this user can write", quoted(&dir)),
+        )
+    };
+    match site {
+        Some(name) => {
+            let changed = before.as_deref().map(str::trim) != Some(name);
+            if changed {
+                make_private_dir(&dir).map_err(cannot)?;
+                replace(&file, name).map_err(cannot)?;
+            }
+            Ok((
+                Some(Site {
+                    name: name.into(),
+                    file,
+                }),
+                changed,
+            ))
+        }
+        None => match std::fs::remove_file(&file) {
+            Ok(()) => Ok((None, true)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((None, false)),
+            Err(e) => Err(cannot(e)),
+        },
+    }
 }
 
 /// Writes `token` into the token file and `vault` into the vault file, each

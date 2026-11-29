@@ -113,6 +113,13 @@ pub fn doctor(world: &World) -> Value {
             Value::Null
         }
     };
+    let site = match account::site(&world.env) {
+        Ok(site) => site.map_or(Value::Null, |s| json!({ "name": s.name, "file": s.file })),
+        Err(refusal) => {
+            findings.push(refusal);
+            Value::Null
+        }
+    };
     let (address, cert) = check_tailscale(world, &mut findings);
     let firewall = world
         .firewall
@@ -123,7 +130,7 @@ pub fn doctor(world: &World) -> Value {
         |f| f.fix.clone(),
     );
     json!({
-        "found": { "token": token, "vault": vault, "tailscale": address, "cert": cert, "firewall": firewall },
+        "found": { "token": token, "vault": vault, "site": site, "tailscale": address, "cert": cert, "firewall": firewall },
         "findings": findings,
         "next": next,
     })

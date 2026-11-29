@@ -18,7 +18,7 @@
 
 use crate::refusal::Refusal;
 use crate::secret::Visibility::{Concealed, Plain};
-use crate::secret::{Fault, Field, Kind, Name, Secret, Values};
+use crate::secret::{Fault, Field, Kind, Name, Secret, Sites, Values};
 use opcore::{Category, FieldType, Item, ItemField, ItemParams, ItemSection, Listed};
 use serde_json::Value;
 
@@ -40,6 +40,8 @@ pub const DESCRIPTION: &str = "description";
 pub const SHAPE: &str = "shape";
 /// The Secret's Meta, one JSON object written compact; absent when it has none.
 pub const META_FIELD: &str = "meta";
+/// The Sites the Secret may be read on, comma-separated; absent when it has none.
+pub const SITES: &str = "sites";
 /// [`SHAPE`]'s values: a single value, or labelled Fields.
 pub const SHAPE_SINGLE: &str = "value";
 pub const SHAPE_FIELDS: &str = "fields";
@@ -84,12 +86,14 @@ pub fn template(name: &Name, secret: &Secret, stored: Option<&Item>) -> ItemPara
         .meta
         .as_ref()
         .map(|m| Value::Object(m.clone()).to_string());
+    let sites = secret.sites.stored();
     let meta = [
         Some((SERVICE, name.service())),
         Some((ACCOUNT, name.account())),
         Some((KIND, secret.kind.name())),
         Some((SHAPE, shape)),
         data.as_deref().map(|m| (META_FIELD, m)),
+        sites.as_deref().map(|s| (SITES, s)),
     ];
     fields.extend(
         meta.into_iter()
@@ -216,7 +220,16 @@ fn layout(item: &Item) -> Result<(Name, Secret), String> {
         }
     };
     if let Some((stray, _)) = meta.iter().find(|(l, _)| {
-        ![SERVICE, ACCOUNT, KIND, SHAPE, DESCRIPTION, META_FIELD].contains(&l.as_str())
+        ![
+            SERVICE,
+            ACCOUNT,
+            KIND,
+            SHAPE,
+            DESCRIPTION,
+            META_FIELD,
+            SITES,
+        ]
+        .contains(&l.as_str())
     }) {
         return Err(format!("its section `{META}` has a field `{stray}`"));
     }
@@ -243,6 +256,13 @@ fn layout(item: &Item) -> Result<(Name, Secret), String> {
             Ok(Value::Object(meta)) => Some(meta),
             _ => return Err(format!("its `{META_FIELD}` is not a JSON object")),
         },
+    };
+    // An item written before Sites has no field of them: read anywhere.
+    let sites = match one(SITES)? {
+        None => Sites::default(),
+        Some(raw) => Sites::parse(&raw).filter(|s| !s.is_empty()).ok_or(format!(
+            "its `{SITES}` `{raw}` is not Sites: comma-separated slugs"
+        ))?,
     };
     let values = match one(SHAPE)?.as_deref() {
         Some(SHAPE_SINGLE) => match values.as_slice() {
@@ -278,6 +298,7 @@ fn layout(item: &Item) -> Result<(Name, Secret), String> {
             kind,
             description,
             meta,
+            sites,
             values,
         },
     ))
@@ -366,6 +387,7 @@ mod tests {
                 meta: json!({ "region": "us-east-1", "n": [1] })
                     .as_object()
                     .cloned(),
+                sites: Sites::default(),
                 values: Values::Fields(vec![
                     Field::new("Access Key ID", "AKIA", Plain),
                     Field::new("Secret", "s", Concealed),
@@ -406,6 +428,7 @@ mod tests {
             kind: Kind::Profile,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Fields(vec![
                 Field::new("kind", "x", Plain),
                 Field::new("description", "y", Concealed),
@@ -425,6 +448,7 @@ mod tests {
             kind: Kind::Profile,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Fields(labels.iter().map(|l| Field::new(l, l, Plain)).collect()),
         };
         let item = stored(&template(&name, &secret, None));
@@ -466,6 +490,7 @@ mod tests {
             kind: Kind::Static,
             description: None,
             meta: None,
+            sites: Sites::default(),
             values: Values::Single("v".into()),
         };
         let mut renamed = stored(&template(&name, &single, None));
@@ -503,6 +528,28 @@ mod tests {
             why(&|i| field(i, META, SERVICE).value = "a/b".into())
                 .ends_with("its `service` `a/b` and `account` `ci` are not a Secret's name")
         );
+    }
+
+    #[test]
+    fn sites_are_a_field_of_the_section_optokens_absent_when_none() {
+        let (name, mut secret) = secret();
+        assert!(
+            !template(&name, &secret, None)
+                .fields
+                .iter()
+                .any(|f| f.title == SITES)
+        );
+        secret.sites = Sites::parse("jp,cn").unwrap();
+        let mut item = stored(&template(&name, &secret, None));
+        assert_eq!(field(&mut item, META, SITES).value, "cn,jp");
+        assert_eq!(read(&item).unwrap(), (name, secret));
+        for bad in ["", "JP", "jp,"] {
+            field(&mut item, META, SITES).value = bad.into();
+            assert!(
+                read(&item).unwrap_err().fault.contains("its `sites`"),
+                "{bad}"
+            );
+        }
     }
 
     #[test]
@@ -777,18 +824,22 @@ mod tests {
                         .collect()
                 )),
             ],
+            proptest::collection::vec("[a-z0-9-]{1,16}", 0..3),
         )
-            .prop_map(|(service, account, kind, description, meta, values)| {
-                (
-                    Name::new(&service, &account).unwrap(),
-                    Secret {
-                        kind,
-                        description,
-                        meta,
-                        values,
-                    },
-                )
-            })
+            .prop_map(
+                |(service, account, kind, description, meta, values, sites)| {
+                    (
+                        Name::new(&service, &account).unwrap(),
+                        Secret {
+                            kind,
+                            description,
+                            meta,
+                            sites: Sites::parse(&sites.join(",")).unwrap(),
+                            values,
+                        },
+                    )
+                },
+            )
     }
 
     proptest! {

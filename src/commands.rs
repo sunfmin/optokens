@@ -3,7 +3,7 @@
 //! `store`. `put`, `mv` and `rm` stage their change on this host; `push`, or
 //! a write's `--now`, sends what is staged (ADR 0021).
 
-use crate::account::Env;
+use crate::account::{self, Env};
 use crate::cli::Answer;
 use crate::item;
 use crate::link::{self, Input};
@@ -32,6 +32,9 @@ pub struct PutArgs {
     /// Structured data about the Secret for a program to read, one JSON object such as `{"account_id":"..."}`: it replaces the stored Meta.
     #[arg(long, value_name = "JSON", verbatim_doc_comment)]
     meta: Option<String>,
+    /// The Sites the Secret may be read on, comma-separated slugs such as `jp`: it replaces the stored Sites; `""` clears them, so it is read anywhere.
+    #[arg(long, value_name = "Site,...", verbatim_doc_comment)]
+    sites: Option<String>,
     /// `NAME=value`: a Field that is not secret, stored as plain text; repeat it for several.
     #[arg(long, value_name = "NAME=value", verbatim_doc_comment)]
     set: Vec<String>,
@@ -91,6 +94,14 @@ fn put_secret(
         }
         None => None,
     };
+    let sites = match args.sites.as_deref().map(secret::parse_sites) {
+        Some(Ok(sites)) => Some(sites),
+        Some(Err(refusal)) => {
+            faults.push(refusal);
+            None
+        }
+        None => None,
+    };
     let asked = args.fields.as_deref().map(labels).unwrap_or_default();
     let shown = args.show.as_deref().map(labels).unwrap_or_default();
     let unasked: Vec<&String> = shown.iter().filter(|l| !asked.contains(l)).collect();
@@ -124,8 +135,9 @@ fn put_secret(
         }
     }
     // A bare `put` names no Field: its one value is entered on the link,
-    // unless it is a `--description` or `--meta` alone for a stored Secret.
-    let annotated = args.description.is_some() || args.meta.is_some();
+    // unless it is a `--description`, `--meta` or `--sites` alone for a
+    // stored Secret.
+    let annotated = args.description.is_some() || args.meta.is_some() || args.sites.is_some();
     let bare = args.set.is_empty()
         && args.field_from_stdin.is_none()
         && args.field_from_pipe.is_empty()
@@ -155,6 +167,7 @@ fn put_secret(
         kind: args.kind,
         description: args.description,
         meta,
+        sites,
         fields,
         value: single.then(String::new),
     };
@@ -252,7 +265,8 @@ fn asked_on_link<'a>(
     (description, fields)
 }
 
-/// `name`'s Secret from the vault, or the refusal that it is not there.
+/// `name`'s Secret from the vault, or the refusal that it is not there, or
+/// that its Sites exclude this host's.
 fn found(
     env: &Env,
     service: &str,
@@ -261,10 +275,18 @@ fn found(
 ) -> Result<(Name, secret::Secret), Vec<Refusal>> {
     let name = Name::new(service, account).map_err(|r| vec![r])?;
     let mut store = Store::to_read(env, fresh)?;
-    match store.find(&name).map_err(|r| vec![r])? {
-        Some(found) => Ok((name, found.secret)),
-        None => Err(vec![not_found(&name)]),
+    let secret = match store.find(&name).map_err(|r| vec![r])? {
+        Some(found) => found.secret,
+        None => return Err(vec![not_found(&name)]),
+    };
+    // The site file is read only for a Secret with Sites: one that cannot
+    // be read refuses it, never lets it through.
+    if !secret.sites.is_empty() {
+        let host = account::site(env).map_err(|r| vec![r])?;
+        secret::readable(&name, &secret, host.as_ref().map(|s| s.name.as_str()))
+            .map_err(|r| vec![r])?;
     }
+    Ok((name, secret))
 }
 
 fn not_found(name: &Name) -> Refusal {
@@ -380,6 +402,22 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
             &json!({ "secret": name.to_string(), "changed": changed, "pending": pending }),
         ),
         Err(faults) => Answer::refused(faults),
+    }
+}
+
+/// Sets this host's Site to `site`, or with `None` clears it.
+pub fn site(env: &Env, site: Option<&str>) -> Answer {
+    let set = match site {
+        Some(raw) => secret::parse_site(raw, "the Site").map(Some),
+        None => Ok(None),
+    };
+    match set.and_then(|site| account::save_site(env, site.as_deref())) {
+        Ok((site, changed)) => Answer::json(&json!({
+            "site": site.as_ref().map(|s| &s.name),
+            "file": site.as_ref().map(|s| &s.file),
+            "changed": changed,
+        })),
+        Err(refusal) => Answer::refused(vec![refusal]),
     }
 }
 
