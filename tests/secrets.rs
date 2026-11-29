@@ -1952,6 +1952,23 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
     );
     assert_eq!(run(&host, &["doctor"]).json()["found"]["site"], Value::Null);
     refused(run(&host, &get), "this host has no Site");
+    // Cleared again, nothing changes; a site file it cannot remove is refused.
+    assert_eq!(
+        run(&host, &["site", "--clear"]).json(),
+        json!({ "site": null, "file": null, "changed": false })
+    );
+    std::fs::create_dir(host.config().join("site")).unwrap();
+    let stuck = run(&host, &["site", "--clear"]);
+    assert_ne!(stuck.code, 0, "{}", stuck.stdout);
+    assert!(
+        stuck.json()["error"][0]["fault"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot write"),
+        "{}",
+        stuck.stdout
+    );
+    std::fs::remove_dir(host.config().join("site")).unwrap();
 
     // `--sites ""` clears the Secret's, and it reads anywhere.
     let cleared = run(&host, &["put", "--now", "claude-ultra", "--sites", ""]);
