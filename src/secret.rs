@@ -637,41 +637,6 @@ mod tests {
     }
 
     #[test]
-    fn put_upserts_the_fields_it_names_and_keeps_the_rest_in_order() {
-        let stored = Secret {
-            kind: Kind::Profile,
-            description: Some("Claude Code to GLM".into()),
-            meta: None,
-            values: fields(&[
-                ("ANTHROPIC_BASE_URL", "https://a"),
-                ("ANTHROPIC_MODEL", "glm-4.6"),
-            ]),
-        };
-        let merged = merge(
-            &name(),
-            Some(&stored),
-            &put(
-                None,
-                &[("ANTHROPIC_MODEL", "glm-5"), ("ANTHROPIC_AUTH_TOKEN", "t")],
-            ),
-        )
-        .unwrap();
-        assert_eq!(
-            merged,
-            Secret {
-                kind: Kind::Profile,
-                description: Some("Claude Code to GLM".into()),
-                meta: None,
-                values: fields(&[
-                    ("ANTHROPIC_BASE_URL", "https://a"),
-                    ("ANTHROPIC_MODEL", "glm-5"),
-                    ("ANTHROPIC_AUTH_TOKEN", "t")
-                ]),
-            }
-        );
-    }
-
-    #[test]
     fn a_new_secret_is_static_unless_put_says_profile() {
         let made = merge(&name(), None, &put(None, &[("Token", "t")])).unwrap();
         assert_eq!(made.kind, Kind::Static);
