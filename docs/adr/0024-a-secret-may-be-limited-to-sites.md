@@ -1,6 +1,6 @@
 # A Secret may be limited to Sites a host declares
 
-optokens#75. Felix (control session, 2026-11-29), of the Secrets `claude-felix-ultra` and `claude-nate-ultra`: 「那两个 ultra 账号，我是不希望在我国内的账号电脑上用的。我只希望在日本放的电脑上面用。」 Decided by the control tech lead for Felix; an independent review chose the same.
+Felix (control session, 2026-11-29), of the Secrets `claude-felix-ultra` and `claude-nate-ultra`: 「那两个 ultra 账号，我是不希望在我国内的账号电脑上用的。我只希望在日本放的电脑上面用。」 Decided by the control tech lead for Felix; an independent review chose the same.
 
 ## Context
 
