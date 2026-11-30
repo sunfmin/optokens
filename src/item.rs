@@ -712,6 +712,16 @@ mod tests {
         let account = Name::new("name", "com").unwrap();
         assert_eq!(account.title(), "name.com");
         assert_ne!(read(&item).unwrap().0, account);
+        let mut elsewhere = item;
+        for f in &mut elsewhere.fields {
+            if [SERVICE, ACCOUNT].contains(&f.title.as_str()) {
+                f.section_id = Some(VALUES.into());
+            }
+        }
+        assert!(
+            !current(&elsewhere, &dotted),
+            "Fields `service` and `account` among the values are no name"
+        );
     }
 
     #[test]
@@ -733,21 +743,6 @@ mod tests {
         assert!(read(&untitled).unwrap_err().fault.ends_with(
             "its section `optokens` has no `service` and `account`, and its title is not `<service>/<account>`"
         ));
-    }
-
-    #[test]
-    fn current_reads_the_name_only_from_the_section_optokens() {
-        let (name, secret) = secret();
-        let mut elsewhere = stored(&template(&name, &secret, None));
-        for f in &mut elsewhere.fields {
-            if [SERVICE, ACCOUNT].contains(&f.title.as_str()) {
-                f.section_id = Some(VALUES.into());
-            }
-        }
-        assert!(
-            !current(&elsewhere, &name),
-            "Fields `service` and `account` among the values are no name"
-        );
     }
 
     #[test]
