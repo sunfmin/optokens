@@ -1,0 +1,29 @@
+{
+  "tip": "cc9a51a7cda45dc866df7338e8702302b384fd39",
+  "from": "76b6fbb82074d6a7df2845d32afb37e5e7863910",
+  "pool": 71,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/secret.rs:274:9: replace Sites::is_empty -> bool with false",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/init.rs:85:5: replace enter -> Result<String, Vec<Refusal>> with Ok(\"xyzzy\".into())",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:222:5: replace asked_on_link -> (Option<&'a str>, Vec<link::Field>) with (None, vec![])",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/secret.rs:226:67: replace || with && in is_site",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/secret.rs:313:25: replace || with && in readable",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
