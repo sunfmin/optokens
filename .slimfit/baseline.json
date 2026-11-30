@@ -1,131 +1,140 @@
 {
-  "suites": {
-    "rust": {
-      "prod_lines": 3705,
-      "test_lines": 5594,
-      "tests": 130,
-      "failures": 0,
-      "test_seconds": 0.007,
-      "covered_lines": 2490,
-      "uncovered_lines": 0
-    }
-  },
-  "loosened": [
-    {
-      "suite": "rust",
-      "metric": "survived_mutants",
-      "from": 0.0,
-      "to": 5.0,
-      "reason": "optokens#1: the five picks are in the Windows-only Win32 reader of src/access.rs (cfg(windows)), compiled for x86_64-pc-windows-msvc but run by no test, as no host here runs Windows; debt for a Windows test run, which ratchets this away (ADR 0004)"
-    }
-  ],
   "kept": [
     {
-      "suite": "rust",
-      "test": "optokens::secrets::put_and_rm_wait_on_this_host_while_1password_cannot_be_reached",
       "hash": "ab23adbc10bfb0ba",
-      "reason": "No assertion maps onto put_list_get_env_rm_a_profile: that test checks a profile's put/get/env/rm round trip against a reachable vault; this one checks pending writes kept on this host while every Core method is rate-limited, list's pending marks, and the push keeping another host's Field. Folding the failing-vault setup into the round trip would change what it checks."
+      "reason": "No assertion maps onto put_list_get_env_rm_a_profile: that test checks a profile's put/get/env/rm round trip against a reachable vault; this one checks pending writes kept on this host while every Core method is rate-limited, list's pending marks, and the push keeping another host's Field. Folding the failing-vault setup into the round trip would change what it checks.",
+      "suite": "rust",
+      "test": "optokens::secrets::put_and_rm_wait_on_this_host_while_1password_cannot_be_reached"
     },
     {
-      "suite": "rust",
-      "test": "optokens::secrets::a_waiting_write_is_pushed_by_the_next_put",
       "hash": "044462b0e15539e3",
-      "reason": "Setups conflict: folding 'a read warns of what waits' and 'the next --now write pushes it' into a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it was tried; after that test's another-token steps a read no longer warns and a --now write leaves 2 writes waiting, so the fold changes what one half checks (its list --fresh push or the other-token reads)."
+      "reason": "Setups conflict: folding 'a read warns of what waits' and 'the next --now write pushes it' into a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it was tried; after that test's another-token steps a read no longer warns and a --now write leaves 2 writes waiting, so the fold changes what one half checks (its list --fresh push or the other-token reads).",
+      "suite": "rust",
+      "test": "optokens::secrets::a_waiting_write_is_pushed_by_the_next_put"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::secret::tests::any_value_single_quoted_is_read_back_by_sh_as_it_was",
       "hash": "4490631c7f247dc1",
-      "reason": "a property over every value without NUL (quotes, $, backslashes, newlines) read back by sh; put_keeps_the_tags_sections_and_field_order_it_does_not_own checks four fixed plain values, and no test checks the arbitrary value; an integration test per case would cost far more than this unit property"
+      "reason": "a property over every value without NUL (quotes, $, backslashes, newlines) read back by sh; put_keeps_the_tags_sections_and_field_order_it_does_not_own checks four fixed plain values, and no test checks the arbitrary value; an integration test per case would cost far more than this unit property",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::secret::tests::any_value_single_quoted_is_read_back_by_sh_as_it_was"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::secret::tests::a_set_splits_on_the_first_equals_sign",
       "hash": "234f157cfef31f67",
-      "reason": "the empty value (EMPTY=), the '=v' refusal and the bad_set fix text are asserted nowhere else; every_fault_of_the_command_line_is_refused_before_the_link only checks NOEQUALS's kind, and folding these into that binary test pays a process per case for a 3ms unit test"
+      "reason": "the empty value (EMPTY=), the '=v' refusal and the bad_set fix text are asserted nowhere else; every_fault_of_the_command_line_is_refused_before_the_link only checks NOEQUALS's kind, and folding these into that binary test pays a process per case for a 3ms unit test",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::secret::tests::a_set_splits_on_the_first_equals_sign"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::any_secret_laid_out_and_read_back_is_equal",
       "hash": "95081fc6c1d5d2dc",
-      "reason": "a property over arbitrary secrets, also through the old layout; no single example in the other test maps its round trips"
+      "reason": "a property over arbitrary secrets, also through the old layout; no single example in the other test maps its round trips",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::any_secret_laid_out_and_read_back_is_equal"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::a_field_called_kind_never_collides_with_the_metadata",
       "hash": "d67294f519b5e80e",
-      "reason": "the integration test names no field kind or description; this round trip of colliding labels is its own"
+      "reason": "the integration test names no field kind or description; this round trip of colliding labels is its own",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_field_called_kind_never_collides_with_the_metadata"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::a_section_named_by_its_id_or_by_its_title_alone_is_optokens",
       "hash": "a9f136b5584bf26b",
-      "reason": "untitled and opaque-id sections read, current and rewritten once: the other test checks foreign sections kept, not these"
+      "reason": "untitled and opaque-id sections read, current and rewritten once: the other test checks foreign sections kept, not these",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_section_named_by_its_id_or_by_its_title_alone_is_optokens"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::an_item_with_the_description_in_its_section_is_read_by_it_and_rewritten_into_the_notes",
       "hash": "4ee53e208146ec94",
-      "reason": "the old layout with the description in the section: read, not current, rewritten into notes; the other test has no such item"
+      "reason": "the old layout with the description in the section: read, not current, rewritten into notes; the other test has no such item",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::an_item_with_the_description_in_its_section_is_read_by_it_and_rewritten_into_the_notes"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::eleven_fields_and_more_read_back_in_the_order_they_were_written",
       "hash": "b4c1c1e8b0ccc33f",
-      "reason": "checks the Core's id order with 12 fields; folding the colliding labels in would hide which of the two round trips failed"
+      "reason": "checks the Core's id order with 12 fields; folding the colliding labels in would hide which of the two round trips failed",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::eleven_fields_and_more_read_back_in_the_order_they_were_written"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::sites_are_a_field_of_the_section_optokens_absent_when_none",
       "hash": "ac537c5104130a96",
-      "reason": "sites absent, sorted, read back and refused when bad; the other test checks the old-title layout, none of these"
+      "reason": "sites absent, sorted, read back and refused when bad; the other test checks the old-title layout, none of these",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::sites_are_a_field_of_the_section_optokens_absent_when_none"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::the_description_is_the_notes_and_none_is_empty_notes",
       "hash": "291de3bacd85e56e",
-      "reason": "notes are the description and empty without one; the other test checks the name, none of these"
+      "reason": "notes are the description and empty without one; the other test checks the name, none of these",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_description_is_the_notes_and_none_is_empty_notes"
     },
     {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::item::tests::the_template_is_one_tagged_item_with_values_and_metadata_in_their_sections",
       "hash": "881f1681bfc10ad2",
-      "reason": "the exact JSON layout of the template; the other test only checks current, none of this layout"
+      "reason": "the exact JSON layout of the template; the other test only checks current, none of this layout",
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_template_is_one_tagged_item_with_values_and_metadata_in_their_sections"
+    },
+    {
+      "hash": "241ad27374a3a74b",
+      "kind": "slow-test",
+      "reason": "Its time is the real look it checks: on each of its 12 stand-in Core calls, a real /bin/ps over every process on the host (~0.05s CPU each, ~0.6s of 0.87s) and a walk of TMPDIR, while 6 real optokens runs put, rotate, get, env and pipe a value. Fewer looks, or ps over fewer processes, would test less of the promise that a value is in no process's command line.",
+      "seconds": 0.888,
+      "suite": "rust",
+      "suite_seconds": 8.061,
+      "test": "optokens::secrets::a_value_is_in_no_command_line_and_no_temporary_file"
     }
   ],
   "kept_files": [
     {
-      "suite": "rust",
-      "file": "src/secret.rs",
-      "prod_lines": 481,
       "commits_90d": 20,
       "commits_total": 20,
-      "reason": "Deep enough: the pure core of a Secret (Name, Kind, Values, Field, Fault) and the decisions put/get/env/list make on it behind a few functions (parse_set/parse_meta/stdin_value/pipe_field for put's inputs, merge, value, to_json/summary, exports), each doing real work (merge finds every fault at once and upserts Fields in order). Callers in commands.rs/item.rs/store.rs use only that interface; tests reach no private helper. Size is ~60 lines of Fault docs (the manual's refusal table) plus refusal wording; churn is features adding inputs and faults to the domain core, which belong here. Splitting put's input parsing out would spread one concept over two modules for no leverage."
+      "file": "src/secret.rs",
+      "prod_lines": 481,
+      "reason": "Deep enough: the pure core of a Secret (Name, Kind, Values, Field, Fault) and the decisions put/get/env/list make on it behind a few functions (parse_set/parse_meta/stdin_value/pipe_field for put's inputs, merge, value, to_json/summary, exports), each doing real work (merge finds every fault at once and upserts Fields in order). Callers in commands.rs/item.rs/store.rs use only that interface; tests reach no private helper. Size is ~60 lines of Fault docs (the manual's refusal table) plus refusal wording; churn is features adding inputs and faults to the domain core, which belong here. Splitting put's input parsing out would spread one concept over two modules for no leverage.",
+      "suite": "rust"
     },
     {
-      "suite": "rust",
-      "file": "src/commands.rs",
-      "prod_lines": 356,
       "commits_90d": 23,
       "commits_total": 23,
-      "reason": "Deep enough: the effect layer of the commands, one public function per command (put/get/env/list/mv/rm/site/push/status) that cli.rs calls and nothing else reaches; no test reaches a private helper (asked_on_link, put_secret, found are private and tested through the binary). Each reads what it needs, lets secret decide (parse_*, merge, readable, value, exports, summary; secret.rs is kept deep) and reaches the vault only through store (the invariant's one way to 1Password). Half the size is put: its clap args (the manual's flag help) and the one sequence that gathers every input fault at once, opens the link only when needed, merges and writes. Churn is features (staging, mv, Sites, --now/--fresh) each changing the command it adds to, which belongs here. Splitting put into its own module or moving its link plumbing into secret would spread one command over two modules, or put effects into the pure core, for no leverage."
+      "file": "src/commands.rs",
+      "prod_lines": 356,
+      "reason": "Deep enough: the effect layer of the commands, one public function per command (put/get/env/list/mv/rm/site/push/status) that cli.rs calls and nothing else reaches; no test reaches a private helper (asked_on_link, put_secret, found are private and tested through the binary). Each reads what it needs, lets secret decide (parse_*, merge, readable, value, exports, summary; secret.rs is kept deep) and reaches the vault only through store (the invariant's one way to 1Password). Half the size is put: its clap args (the manual's flag help) and the one sequence that gathers every input fault at once, opens the link only when needed, merges and writes. Churn is features (staging, mv, Sites, --now/--fresh) each changing the command it adds to, which belongs here. Splitting put into its own module or moving its link plumbing into secret would spread one command over two modules, or put effects into the pure core, for no leverage.",
+      "suite": "rust"
     }
   ],
   "kept_spans": [
     {
-      "suite": "rust",
-      "file": "src/store.rs",
-      "start": 348,
       "end": 351,
+      "file": "src/store.rs",
       "function": "Backend::core",
       "hash": "d5888b1d6780b0a5",
-      "reason": "Builds the real 1Password Core (opcore Wasm::new: wasmtime compiles the bundled 9.5 MB core.wasm), measured 0.25s wall in a test build; every test path signs in on the stand-in Backend, so a fast test can reach this only by compiling the real Core, and its one decision (build once, on first sign-in) is visible only through the real Core."
+      "reason": "Builds the real 1Password Core (opcore Wasm::new: wasmtime compiles the bundled 9.5 MB core.wasm), measured 0.25s wall in a test build; every test path signs in on the stand-in Backend, so a fast test can reach this only by compiling the real Core, and its one decision (build once, on first sign-in) is visible only through the real Core.",
+      "start": 348,
+      "suite": "rust"
+    }
+  ],
+  "loosened": [
+    {
+      "from": 0.0,
+      "metric": "survived_mutants",
+      "reason": "optokens#1: the five picks are in the Windows-only Win32 reader of src/access.rs (cfg(windows)), compiled for x86_64-pc-windows-msvc but run by no test, as no host here runs Windows; debt for a Windows test run, which ratchets this away (ADR 0004)",
+      "suite": "rust",
+      "to": 5.0
     }
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 37,
-      "test_seconds": 8.235
+      "test_seconds": 8.235,
+      "uncovered_lines": 37
+    }
+  },
+  "suites": {
+    "rust": {
+      "covered_lines": 2490,
+      "failures": 0,
+      "prod_lines": 3705,
+      "test_lines": 5594,
+      "test_seconds": 0.007,
+      "tests": 130,
+      "uncovered_lines": 0
     }
   }
 }
