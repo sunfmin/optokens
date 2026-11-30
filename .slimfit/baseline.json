@@ -53,6 +53,14 @@
       "commits_90d": 20,
       "commits_total": 20,
       "reason": "Deep enough: the pure core of a Secret (Name, Kind, Values, Field, Fault) and the decisions put/get/env/list make on it behind a few functions (parse_set/parse_meta/stdin_value/pipe_field for put's inputs, merge, value, to_json/summary, exports), each doing real work (merge finds every fault at once and upserts Fields in order). Callers in commands.rs/item.rs/store.rs use only that interface; tests reach no private helper. Size is ~60 lines of Fault docs (the manual's refusal table) plus refusal wording; churn is features adding inputs and faults to the domain core, which belong here. Splitting put's input parsing out would spread one concept over two modules for no leverage."
+    },
+    {
+      "suite": "rust",
+      "file": "src/commands.rs",
+      "prod_lines": 356,
+      "commits_90d": 23,
+      "commits_total": 23,
+      "reason": "Deep enough: the effect layer of the commands, one public function per command (put/get/env/list/mv/rm/site/push/status) that cli.rs calls and nothing else reaches; no test reaches a private helper (asked_on_link, put_secret, found are private and tested through the binary). Each reads what it needs, lets secret decide (parse_*, merge, readable, value, exports, summary; secret.rs is kept deep) and reaches the vault only through store (the invariant's one way to 1Password). Half the size is put: its clap args (the manual's flag help) and the one sequence that gathers every input fault at once, opens the link only when needed, merges and writes. Churn is features (staging, mv, Sites, --now/--fresh) each changing the command it adds to, which belongs here. Splitting put into its own module or moving its link plumbing into secret would spread one command over two modules, or put effects into the pure core, for no leverage."
     }
   ],
   "kept_spans": [
