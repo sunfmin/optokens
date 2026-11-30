@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 3705,
-      "test_lines": 5598,
-      "tests": 131,
+      "test_lines": 5594,
+      "tests": 130,
       "failures": 0,
       "test_seconds": 0.007,
       "covered_lines": 2490,
@@ -43,6 +43,54 @@
       "test": "optokens::bin/optokens::secret::tests::a_set_splits_on_the_first_equals_sign",
       "hash": "234f157cfef31f67",
       "reason": "the empty value (EMPTY=), the '=v' refusal and the bad_set fix text are asserted nowhere else; every_fault_of_the_command_line_is_refused_before_the_link only checks NOEQUALS's kind, and folding these into that binary test pays a process per case for a 3ms unit test"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::any_secret_laid_out_and_read_back_is_equal",
+      "hash": "95081fc6c1d5d2dc",
+      "reason": "a property over arbitrary secrets, also through the old layout; no single example in the other test maps its round trips"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_field_called_kind_never_collides_with_the_metadata",
+      "hash": "d67294f519b5e80e",
+      "reason": "the integration test names no field kind or description; this round trip of colliding labels is its own"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_section_named_by_its_id_or_by_its_title_alone_is_optokens",
+      "hash": "a9f136b5584bf26b",
+      "reason": "untitled and opaque-id sections read, current and rewritten once: the other test checks foreign sections kept, not these"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::an_item_with_the_description_in_its_section_is_read_by_it_and_rewritten_into_the_notes",
+      "hash": "4ee53e208146ec94",
+      "reason": "the old layout with the description in the section: read, not current, rewritten into notes; the other test has no such item"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::eleven_fields_and_more_read_back_in_the_order_they_were_written",
+      "hash": "b4c1c1e8b0ccc33f",
+      "reason": "checks the Core's id order with 12 fields; folding the colliding labels in would hide which of the two round trips failed"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::sites_are_a_field_of_the_section_optokens_absent_when_none",
+      "hash": "ac537c5104130a96",
+      "reason": "sites absent, sorted, read back and refused when bad; the other test checks the old-title layout, none of these"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_description_is_the_notes_and_none_is_empty_notes",
+      "hash": "291de3bacd85e56e",
+      "reason": "notes are the description and empty without one; the other test checks the name, none of these"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_template_is_one_tagged_item_with_values_and_metadata_in_their_sections",
+      "hash": "881f1681bfc10ad2",
+      "reason": "the exact JSON layout of the template; the other test only checks current, none of this layout"
     }
   ],
   "kept_files": [
@@ -77,7 +125,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 37,
-      "test_seconds": 8.0
+      "test_seconds": 8.235
     }
   }
 }
