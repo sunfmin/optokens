@@ -2003,10 +2003,20 @@ fn a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_s
         .code,
         0
     );
+    assert_eq!(run(&host, &["put", "--now", "y", "--set", "K=w"]).code, 0);
     std::fs::write(host.config().join("site"), "Japan\n").unwrap();
     let got = run(&host, &["get", "x", "--field", "K"]);
     assert_eq!((got.code, got.stdout.as_str()), (2, ""));
     assert_eq!(kinds(&got.error()), ["bad_site"]);
+    // The site file is read only for a Secret with Sites: a bad one breaks no other read.
+    let other = run(&host, &["get", "y", "--field", "K"]);
+    assert_eq!(
+        (other.code, other.stdout.as_str()),
+        (0, "w"),
+        "{}",
+        other.stderr
+    );
+    assert_eq!(run(&host, &["list"]).code, 0);
     let doctor = run(&host, &["doctor"]).json();
     assert!(
         doctor["findings"]
