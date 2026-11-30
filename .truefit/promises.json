@@ -1,4 +1,9 @@
 {
+  "09a226bffd0f": {
+    "mark": "not",
+    "sentence": "A rule on the Secret, refused at read: chosen, every reader passes there.",
+    "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:19"
+  },
   "1368e81aec80": {
     "mark": "not",
     "sentence": "Not taken in this bump: it gives up \"a write is never based on a stale item\", and a `put` of a name another host made since could create a second item; it is the owner's call, kept for its own issue.",
@@ -21,6 +26,11 @@
     "sentence": "Only the four macOS and Linux targets the first spec named.",
     "source": "docs/adr/0004-five-platforms.md:9",
     "why": "an option the ADR weighed and rejected, not what optokens does"
+  },
+  "20d24c34312f": {
+    "mark": "not",
+    "sentence": "我只希望在日本放的电脑上面用。」",
+    "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:3"
   },
   "27205138b581": {
     "mark": "not",
@@ -108,6 +118,11 @@
     "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:23",
     "why": "the record's undo note, advice to whoever reverts it"
   },
+  "59511b482961": {
+    "mark": "promise",
+    "sentence": "The site file is read only then, so a bad one breaks no other read.",
+    "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:13"
+  },
   "5be1419bf1b4": {
     "mark": "not",
     "sentence": "Notes only: chosen.",
@@ -166,6 +181,11 @@
     "mark": "promise",
     "sentence": "A service may hold a `.` (`name.com`), so the title alone does not say the name: the section `optokens` holds it, in the fields `service` and `account`, and reading takes the name from them, never by splitting the title.",
     "source": "docs/adr/0013-a-vault-items-title-holds-no-slash.md:7"
+  },
+  "8c9d8cdac58f": {
+    "mark": "not",
+    "sentence": "Every host's Copy holds every Secret, and `get` and `env` answered any of them anywhere.",
+    "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:7"
   },
   "8d88db36fdd4": {
     "mark": "promise",
