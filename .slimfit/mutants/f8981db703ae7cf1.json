@@ -1,0 +1,21 @@
+{
+  "tree": "7e67b1e175fc085e5b4b0b10e18e53f8dde12c19+d1fba762150c532c",
+  "picker": "codex:01a22abf-5065-7170-9bf5-ec12fc7e191e:default",
+  "author": "claude-code:727048d1-5c64-524e-b833-3c6317e94305:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/item.rs:355:39: replace && with || in current",
+        "why": "The merged test moves both name fields together, so it may miss a lookup that accepts a field when only one of its two matching conditions holds.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "src/item.rs:739: current_reads_the_name_only_from_the_section_optokens"
+    ]
+  },
+  "added_lines": 0
+}
