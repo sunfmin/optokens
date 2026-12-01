@@ -100,6 +100,15 @@
       "seconds": 0.888,
       "suite_seconds": 8.061,
       "reason": "Its time is the real look it checks: on each of its 12 stand-in Core calls, a real /bin/ps over every process on the host (~0.05s CPU each, ~0.6s of 0.87s) and a walk of TMPDIR, while 6 real optokens runs put, rotate, get, env and pipe a value. Fewer looks, or ps over fewer processes, would test less of the promise that a value is in no process's command line."
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::init::the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run_is_the_same",
+      "kind": "slow-test",
+      "hash": "9bf69a78853f5625",
+      "seconds": 0.459,
+      "suite_seconds": 9.643,
+      "reason": "Its time is the real look it checks: on each Core call of the first init run, a real /bin/ps over every process on the host and a walk of TMPDIR, for the promise that the token entered through the link is in no command line and no temporary file, plus two real optokens init runs through the link. The second run's look, which nothing asserted, is gone; fewer looks on the first would test less."
     }
   ],
   "kept_files": [
