@@ -1,0 +1,21 @@
+{
+  "tree": "8543eb825779b18eed184ed796d40765bffea197+d1fba762150c532c",
+  "picker": "codex:01a22fe4-4e94-79e1-80e0-1246de739f74:default",
+  "author": "claude-code:cf0cdcf0-c35a-5c0d-8c44-48fd9e530298:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/link/page.rs:39:38: replace / with % in form",
+        "why": "The expiry tests check HTTP status, so the form could display the wrong lifetime in minutes without failing them.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "src/link/tests.rs:340: before_ten_minutes_it_answers_from_then_on_it_is_gone"
+    ]
+  },
+  "added_lines": 0
+}
