@@ -486,6 +486,14 @@ mod tests {
             why(&|i| field(i, META, SHAPE).value = "value".into())
                 .ends_with("its section `fields` is not one field `value`")
         );
+        assert!(
+            why(&|i| field(i, META, SHAPE).value = "table".into())
+                .ends_with("its `shape` is Some(\"table\"), neither `value` nor `fields`")
+        );
+        assert!(
+            why(&|i| i.fields.retain(|f| f.title != SHAPE))
+                .ends_with("its `shape` is None, neither `value` nor `fields`")
+        );
         let single = Secret {
             kind: Kind::Static,
             description: None,
