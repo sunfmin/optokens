@@ -130,7 +130,12 @@ fn the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run
         }
     }
 
-    // Again, with the same input: the same world.
+    // Again, with the same input: the same world. The look above is not
+    // repeated (each call's `ps` is most of this test's time): the second run
+    // takes the same path.
+    let mut state = host.state();
+    state["core"]["watch"] = Value::Null;
+    host.set_state(&state);
     let again = init(&host, &[], &env);
     assert_eq!(again.code, 0, "{}", again.stdout);
     assert_eq!(again.json(), ran.json());
