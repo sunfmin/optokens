@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 agent-help = { git = "https://github.com/sunfmin/agent-cli", rev = "f506df826a97b2fd834e1d65b9057001a6a6e796" }
-opcore = { git = "https://github.com/sunfmin/opcore", rev = "8c745e76cce239034d6ea2df0397969831bdadb2" }
+opcore = { git = "https://github.com/sunfmin/opcore", rev = "a01730fe01ac222195206f041c04dff42711af35" }
 form_urlencoded = "1.2.2"
 getrandom = "0.4.3"
 humantime = "2.4.0"
