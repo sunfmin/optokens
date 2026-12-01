@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 3705,
-      "test_lines": 5603,
-      "tests": 130,
+      "test_lines": 5597,
+      "tests": 129,
       "failures": 0,
       "test_seconds": 0.007,
       "covered_lines": 2490,
@@ -100,6 +100,60 @@
       "seconds": 0.888,
       "suite_seconds": 8.061,
       "reason": "Its time is the real look it checks: on each of its 12 stand-in Core calls, a real /bin/ps over every process on the host (~0.05s CPU each, ~0.6s of 0.87s) and a walk of TMPDIR, while 6 real optokens runs put, rotate, get, env and pipe a value. Fewer looks, or ps over fewer processes, would test less of the promise that a value is in no process's command line."
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::any_other_path_is_not_found_and_consumes_nothing",
+      "hash": "fc5cf7f0bc9c06f3",
+      "reason": "A property over generated paths and bodies (404, link unused); the other test checks five fixed paths and never asserts link.used after a 404"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::a_submitted_value_comes_back_whole",
+      "hash": "5d336fd68ee340d2",
+      "reason": "A property over arbitrary values round-tripping through form encoding; the other test submits only the literal 'good'"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::escaped_text_has_no_markup",
+      "hash": "ba11d02691623547",
+      "reason": "A property that no generated text keeps markup characters; the other test checks fixed strings, not arbitrary input"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::a_token_is_32_lowercase_hex_digits_fresh_each_time_and_the_whole_path",
+      "hash": "238cbfadf531bcfc",
+      "reason": "Its assertions (1000 tokens unique, 32 lowercase hex digits, path is /token, LIFETIME is 600s) appear in no other test; the proptest only shares the link setup"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::a_wrong_path_is_not_found_and_tells_a_stranger_nothing",
+      "hash": "af1014f1a5e4bb97",
+      "reason": "It checks 404 and no leak to wrong paths, which the other test (right path, once then 410) never requests; the setups conflict on what the link sees first"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::paths_differing_in_several_bytes_are_not_the_same",
+      "hash": "d6d2f0744d69447f",
+      "reason": "Pairs whose byte differences cancel under XOR, a regression a random-path proptest almost never generates; no other assertion checks same() on them"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
+      "hash": "8ef934ecf452bec7",
+      "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::the_page_names_the_secret_and_has_an_input_per_asked_field",
+      "hash": "d5bd8208d62f19e9",
+      "reason": "It checks the page's labels, escaping, input types, already-set Field and action; the other test checks the 400 re-ask; no assertion maps and the field sets differ"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::the_right_token_submits_once_then_every_request_is_gone",
+      "hash": "4437a5e34e14ca21",
+      "reason": "It checks percent-decoding, the value not echoed, and GET after use being 410; the integration test checks none of these through the socket"
     }
   ],
   "kept_files": [
@@ -142,7 +196,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 37,
-      "test_seconds": 8.002
+      "test_seconds": 8.58
     }
   }
 }

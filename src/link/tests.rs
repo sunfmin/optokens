@@ -107,6 +107,8 @@ fn it_expires_at_exactly_ten_minutes_and_stores_nothing() {
         "{}",
         late.body
     );
+    // Gone from then on, not only at the boundary: a GET long after is refused too.
+    assert_eq!(link.handle(&get(&path), t0() + 2 * LIFETIME).0.status, 410);
 }
 
 #[test]
@@ -334,14 +336,6 @@ proptest! {
         let (r, submitted) = link.handle(&post(&target, &body), t0());
         prop_assert_eq!((r.status, submitted), (404, None));
         prop_assert!(!link.used);
-    }
-
-    #[test]
-    fn before_ten_minutes_it_answers_from_then_on_it_is_gone(secs in 0u64..1200) {
-        let mut link = link();
-        let path = link.path();
-        let status = link.handle(&get(&path), t0() + Duration::from_secs(secs)).0.status;
-        prop_assert_eq!(status, if secs < 600 { 200 } else { 410 });
     }
 
     #[test]
