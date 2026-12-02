@@ -163,6 +163,15 @@
       "seconds": 0.459,
       "suite_seconds": 9.643,
       "reason": "Its time is the real look it checks: on each Core call of the first init run, a real /bin/ps over every process on the host and a walk of TMPDIR, for the promise that the token entered through the link is in no command line and no temporary file, plus two real optokens init runs through the link. The second run's look, which nothing asserted, is gone; fewer looks on the first would test less."
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::budget::docs_budget_md_is_what_each_command_spends",
+      "kind": "slow-test",
+      "hash": "95413c973a10afa4",
+      "seconds": 0.655,
+      "suite_seconds": 8.409,
+      "reason": "Its time is ~30 real optokens processes against the stand-in Core, one per docs/budget.md row: each command being a new process (its first vault call after sign-in spending one read more) is what the table states; the rest (~0.15s) is one cargo metadata, the stable way to find the opcore source Cargo.lock pins, whose decision record 1 holds the costs"
     }
   ],
   "kept_files": [
