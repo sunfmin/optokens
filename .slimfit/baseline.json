@@ -163,6 +163,18 @@
       "seconds": 0.459,
       "suite_seconds": 9.643,
       "reason": "Its time is the real look it checks: on each Core call of the first init run, a real /bin/ps over every process on the host and a walk of TMPDIR, for the promise that the token entered through the link is in no command line and no temporary file, plus two real optokens init runs through the link. The second run's look, which nothing asserted, is gone; fewer looks on the first would test less."
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::secret::tests::a_merge_holds_every_field_put_named_and_every_one_it_kept",
+      "hash": "641c2b56c53c7543",
+      "reason": "a property over random stored and named field sets (every named field held, every unnamed stored one kept, the count exact); a_waiting_write_is_pushed_by_the_next_put checks one put of one field through the binary, none of these invariants, and the property cannot be folded into a binary test without running the binary per case"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::secret::tests::a_secret_with_sites_is_readable_only_on_a_host_in_one_of_them",
+      "hash": "5a6388d473508c5b",
+      "reason": "checks readable's exact fix text, a Secret on several Sites read on one of them, and a Secret with no Sites read on jp; the binary test checks the fix only by substring and has neither case, and adding them there costs more binary runs than the 0.003s this pure test takes"
     }
   ],
   "kept_files": [
