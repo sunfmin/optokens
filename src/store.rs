@@ -374,3 +374,20 @@ impl Core for Backend {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without `OPTOKENS_STANDIN_STATE` (as every user runs it), the Core is
+    /// 1Password's, and choosing it makes nothing: a read the Copy answers
+    /// never builds it.
+    #[test]
+    fn without_the_standin_the_core_is_1passwords_and_unmade() {
+        assert!(
+            std::env::var_os(crate::standin::STATE).is_none(),
+            "the unit tests run without the stand-in"
+        );
+        assert!(matches!(Backend::current(), Backend::Wasm(None)));
+    }
+}
