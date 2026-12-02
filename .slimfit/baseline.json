@@ -201,6 +201,14 @@
       "commits_90d": 27,
       "commits_total": 27,
       "reason": "Already deep: one entry point, run(args) -> Answer, hides clap parsing, the manual's assembly (help() with its topics, tables and constants), raw-vs-JSON refusal routing and dispatch; each arm is a one-line hand-off to the command's module. Most of the file is the manual itself (clap doc comments, the help's only copy per CLAUDE.md), so its churn is each feature updating its own page, not a shallow seam; splitting pages out would move the churn, not remove it."
+    },
+    {
+      "suite": "rust",
+      "file": "src/store.rs",
+      "prod_lines": 264,
+      "commits_90d": 22,
+      "commits_total": 22,
+      "reason": "Already deep: Store hides opcore's Copy, its Syncs mode, staging, the miss rule, the Core (Wasm or stand-in) and opcore's errors behind find/held/all/write/delete/push/staged and three openers (to_read, to_write, open); callers see Secrets and Refusals, never Copy or Item ids beyond Found. Its 90-day churn is decisions landing (ADRs 15-21: opcore, sync on demand, waiting writes, staging) and opcore bumps, not a shallow seam. The one variant opener (mv opens then synced, refusing a transient Sync) is ADR 0017's deliberate difference from put/rm, not duplication."
     }
   ],
   "kept_spans": [
