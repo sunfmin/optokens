@@ -208,6 +208,14 @@
       "suite": "rust"
     }
   ],
+  "kept_levels": [
+    {
+      "level": 34.0,
+      "metric": "uncovered_lines",
+      "reason": "The rise came on 2026-11-27/28 with the product itself: the one-time link served over the tailnet (serve.rs), the 1Password Core in process (store.rs Backend), the item layout, accounts, doctor's firewall look and the stand-in Core the binary tests run against. It peaked at 57 and uncovered tasks have since brought it down to 34. What is left is lines that run only against the real host or the real program: building the real WASM Core (store.rs:348-351, already kept for that reason), the OS errors of metadata, spawn, TLS and certificate parsing, tailscale failing, the stand-in's own panic and miss arms, and single-line map_err closures. A fast test could only run these, not assert what they decide. Spans worth a test come back one at a time as uncovered tasks.",
+      "suite": "rust"
+    }
+  ],
   "kept_spans": [
     {
       "end": 351,
