@@ -390,4 +390,13 @@ mod tests {
         );
         assert!(matches!(Backend::current(), Backend::Wasm(None)));
     }
+
+    /// Releasing a client on a Core never made leaves it unmade: a release
+    /// builds no 1Password Core just to free a client it never had.
+    #[test]
+    fn releasing_on_an_unmade_core_makes_none() {
+        let mut backend = Backend::Wasm(None);
+        backend.release_client("client");
+        assert!(matches!(backend, Backend::Wasm(None)));
+    }
 }
