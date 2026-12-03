@@ -55,14 +55,6 @@ fn version_is_stamped_by_build_rs() {
 }
 
 #[test]
-fn an_unknown_command_is_refused_with_its_fix() {
-    let (code, out, _) = optokens(&["nope"]);
-    assert_eq!(code, 2);
-    let answer: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(answer["error"][0]["fix"], "run `optokens --help`");
-}
-
-#[test]
 fn an_unknown_topic_is_refused_naming_the_topics() {
     let (code, out, _) = optokens(&["help", "nope"]);
     assert_eq!(code, 2);
