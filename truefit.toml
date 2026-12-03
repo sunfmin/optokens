@@ -2,6 +2,7 @@
 # Promises are decisions, so they live in ADRs; CLAUDE.md holds the repo's invariants.
 [promises]
 sources = ["CLAUDE.md", "docs/adr/*.md"]
+tests = "cargo test --workspace -- --list"
 
 # The promises the ADRs make. One a command not built yet will keep is kept
 # until a date by which that command is due; its test is its check then.
@@ -10,25 +11,25 @@ sources = ["CLAUDE.md", "docs/adr/*.md"]
 name = "one-json-object"
 says = "Every command prints one JSON object on stdout; a failure is `{\"error\": …}` with a non-zero exit."
 source = "docs/adr/0001-one-json-object-but-get-and-env.md:5"
-check = ["test"]
+check = ["test put_list_get_env_rm_a_profile, an_unknown_command_is_refused_with_its_fix, a_failing_1password_call_is_refused_with_what_it_said"]
 
 [[promise]]
 name = "get-and-env-errors-on-stderr"
 says = "They send their errors to stderr and leave stdout empty on an error, so `$(…)` and `eval` never capture an error."
 source = "docs/adr/0001-one-json-object-but-get-and-env.md:5"
-check = ["test"]
+check = ["test a_bad_command_line_of_get_keeps_stdout_empty"]
 
 [[promise]]
 name = "no-process-reaches-1password"
 says = "No `op`, and no child process reaches 1Password: `doctor` looks for no `op`, and neither the formula nor the Scoop manifest depends on one."
 source = "docs/adr/0015-reach-1password-through-opcore.md:9"
-check = ["test"]
+check = ["test a_healthy_host_has_no_findings_and_no_program_is_given_the_token, a_value_is_in_no_command_line_and_no_temporary_file, neither_the_formula_nor_the_scoop_manifest_depends_on_a_program"]
 
 [[promise]]
 name = "no-value-in-argv-or-temp-file"
 says = "Decision record 2's invariant stands: a secret's value is never in any process's command line and never in a file in plaintext."
 source = "docs/adr/0015-reach-1password-through-opcore.md:13"
-check = ["test"]
+check = ["test a_value_is_in_no_command_line_and_no_temporary_file, the_watch_finds_a_value_in_a_command_line_and_a_temporary_file"]
 
 # The Copy (ADRs 0015 and 0019), kept by tests/secrets.rs and tests/init.rs on the stand-in Core.
 
@@ -36,37 +37,37 @@ check = ["test"]
 name = "reads-answer-from-the-copy-with-no-network"
 says = "`list`, `get` and `env` answer from the Copy with no network, however old it is, except a `get` or `env` of a Secret the Copy lacks, which syncs once, or no Copy yet."
 source = "docs/adr/0019-the-copy-syncs-on-demand.md:9"
-check = ["test"]
+check = ["test the_copy_answers_however_old_and_a_sync_gets_only_what_changed, a_miss_whose_sync_fails_answers_from_the_copy_with_a_warning"]
 
 [[promise]]
 name = "reaches-1password-only-on-demand"
 says = "optokens reaches 1Password only with `--fresh`, at a write (`put`, `rm`, `mv`), at a Secret the Copy lacks, or with no Copy yet: opcore's Copy on demand (`Syncs::OnDemand`, opcore's decision record 5)."
 source = "docs/adr/0019-the-copy-syncs-on-demand.md:10"
-check = ["test"]
+check = ["test the_copy_answers_however_old_and_a_sync_gets_only_what_changed, writes_are_staged_and_push_sends_them_in_one_batch, docs_budget_md_is_what_each_command_spends"]
 
 [[promise]]
 name = "a-write-syncs-first-and-reads-nothing-back"
 says = "`put` and `rm` sync, then write once: the Copy keeps what the write answered, with no read back."
 source = "docs/adr/0015-reach-1password-through-opcore.md:10"
-check = ["test"]
+check = ["test put_list_get_env_rm_a_profile, docs_budget_md_is_what_each_command_spends"]
 
 [[promise]]
 name = "a-sync-gets-only-what-changed"
 says = "A Sync is one list and one batch get of the items that changed, signed in to the vault id the Copy keeps: only its first Sync, or one whose kept id no longer names the vault, lists the vaults."
 source = "docs/adr/0015-reach-1password-through-opcore.md:11"
-check = ["test"]
+check = ["test the_copy_answers_however_old_and_a_sync_gets_only_what_changed, a_copy_whose_vault_id_changed_finds_the_vault_again"]
 
 [[promise]]
 name = "untagged-title-refused"
 says = "Its list also names the untagged items, kept in memory only, so a title one of them holds is still refused (`not_optokens`)."
 source = "docs/adr/0015-reach-1password-through-opcore.md:11"
-check = ["test"]
+check = ["test mv_onto_a_secret_or_an_untagged_title_refuses_and_writes_nothing, an_item_optokens_did_not_write_is_refused_by_name"]
 
 [[promise]]
 name = "one-token-lookup"
 says = "The token is `OP_SERVICE_ACCOUNT_TOKEN` when set, else `$XDG_CONFIG_HOME/optokens/token` (default `~/.config/optokens/token`). One function finds it, and every command calls it."
 source = "docs/adr/0003-token-env-then-owner-only-file.md:5"
-check = ["test"]
+check = ["test the_token_from_the_environment_wins_and_debug_hides_it, the_config_dir_is_xdg_config_home_else_dot_config_in_home, xdg_config_home_holds_the_token_file_when_set, without_a_token_nothing_reaches_1password"]
 
 [[promise]]
 name = "windows-token-dacl"
@@ -79,49 +80,49 @@ kept_until = "2027-05-31"
 name = "five-platforms"
 says = "optokens is built for agent-cli's five platforms: macOS arm64 and x86_64, Linux arm64 and x86_64 (musl), and Windows x86_64 (msvc). There is no Windows host to run the tests on, so the gate checks the Windows build with clippy for `x86_64-pc-windows-msvc`, and a Windows-only branch cannot rot unbuilt."
 source = "docs/adr/0004-five-platforms.md:5"
-check = ["test"]
+check = ["test the_release_builds_five_platforms_and_the_gate_checks_the_windows_build"]
 
 [[promise]]
 name = "env-posix-exports"
 says = "`env` prints `export NAME='value'` lines on every OS, for sh, bash and zsh, Git Bash and WSL on Windows included, as mytokens prints them (ADR 0001). There is no PowerShell form yet: `env --shell powershell` is added when someone needs it."
 source = "docs/adr/0005-env-prints-posix-exports.md:3"
-check = ["test"]
+check = ["test env_exports_each_field_single_quoted, any_value_single_quoted_is_read_back_by_sh_as_it_was"]
 
 [[promise]]
 name = "a-person-enters-on-a-link"
 says = "`put --fields` and `init` print a one-time link and wait for its one submission, departing from agent-cli's \"never ask\": the owner's spec makes the link the way in for a secret a person knows, and there is no popup or terminal prompt to fall back on."
 source = "docs/adr/0007-a-person-enters-a-value-on-a-one-time-link.md:5"
-check = ["test"]
+check = ["test fields_over_plain_http_store_once_and_a_second_post_is_gone, the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run_is_the_same"]
 
 [[promise]]
 name = "no-value-in-argv-or-temp-file-invariant"
 says = "A secret's value is never in any process's argv and never written to a file in plaintext: optokens starts no process to reach 1Password (opcore runs its Core inside optokens, and `src/store.rs` is the one way to it), and the Copy, with its temporary file, is sealed."
 source = "CLAUDE.md:8"
-check = ["test"]
+check = ["test a_value_is_in_no_command_line_and_no_temporary_file, the_watch_finds_a_value_in_a_command_line_and_a_temporary_file, without_the_standin_the_core_is_1passwords_and_unmade"]
 
 [[promise]]
 name = "item-read-back-exactly"
 says = "Reading an item back gives exactly the Secret that was stored."
 source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:7"
-check = ["test"]
+check = ["test any_secret_laid_out_and_read_back_is_equal"]
 
 [[promise]]
 name = "foreign-item-refused"
 says = "An item without the `optokens` tag, or whose `optokens` section is not this shape, is refused by name, never guessed at."
 source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:7"
-check = ["test"]
+check = ["test an_item_not_in_optokens_layout_is_refused_by_name, an_item_optokens_did_not_write_is_refused_by_name"]
 
 [[promise]]
 name = "label-never-collides-with-metadata"
 says = "Metadata in a section of its own: chosen, because a user's Field may be called `kind` or `description` (a Profile's environment variable); in its own section a label never collides with it."
 source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:13"
-check = ["test"]
+check = ["test a_field_called_kind_never_collides_with_the_metadata"]
 
 [[promise]]
 name = "write-keeps-what-optokens-does-not-own"
 says = "it carries what optokens does not own: every other tag, section and field (mytokens' tags and sections; the notes until decision record 14), read past and never refused"
 source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:9"
-check = ["test"]
+check = ["test a_put_over_an_item_keeps_the_tags_sections_and_fields_optokens_does_not_own, put_keeps_the_tags_sections_and_field_order_it_does_not_own"]
 
 # A vault item's title and name (ADR 0013), kept by src/item.rs, src/secret.rs and tests/secrets.rs.
 
@@ -129,13 +130,13 @@ check = ["test"]
 name = "item-title-holds-no-slash"
 says = "A Secret's item is titled `<service>`, or `<service>.<account>` when the account is not `default`: never a `/`"
 source = "docs/adr/0013-a-vault-items-title-holds-no-slash.md:5"
-check = ["test"]
+check = ["test the_template_is_one_tagged_item_with_values_and_metadata_in_their_sections, a_secret_titled_with_a_slash_is_found_by_every_command_and_put_retitles_it_in_place"]
 
 [[promise]]
 name = "name-read-from-the-section-never-the-title"
 says = "the section `optokens` holds it, in the fields `service` and `account`, and reading takes the name from them, never by splitting the title."
 source = "docs/adr/0013-a-vault-items-title-holds-no-slash.md:7"
-check = ["test"]
+check = ["test the_name_is_read_from_the_section_never_split_from_the_title, a_title_two_secrets_share_holds_each_by_its_section"]
 
 # Generated secrets on pipes (ADR 0012), kept by src/secret.rs and tests/secrets.rs.
 
@@ -143,7 +144,7 @@ check = ["test"]
 name = "field-from-pipe-takes-only-a-pipe"
 says = "`put` opens the path and refuses it, before reading anything, unless it is a pipe once links are followed (`/dev/fd/N`, on Linux `/proc/self/fd/N`). A file, a terminal or a missing path is `not_a_pipe`, a refusal that names the Label and never the path: after a mistaken `Label=$(command)` the path is the value."
 source = "docs/adr/0012-several-generated-secrets-each-on-a-pipe-of-its-own.md:7"
-check = ["test"]
+check = ["test a_pipe_that_is_no_pipe_or_empty_is_refused_before_the_vault, a_pipe_is_named_by_its_label_and_never_by_its_path"]
 
 # A Field's type in the vault (ADR 0011), kept by the tests of src/item.rs,
 # src/secret.rs and tests/secrets.rs, tests/link.rs.
@@ -152,31 +153,31 @@ check = ["test"]
 name = "field-type-follows-how-it-came-in"
 says = "Each field of the section `fields` has the type of the way its value came in: `STRING` for `--set` and a `--show` Field, `CONCEALED` for `--field-from-stdin`, a hidden link input and a bare `put`'s single value."
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:5"
-check = ["test"]
+check = ["test a_fields_type_follows_how_its_value_came_in, two_pipes_are_stored_concealed_in_one_put_and_one_write, fields_over_plain_http_store_once_and_a_second_post_is_gone, a_bare_put_over_https_stores_one_value"]
 
 [[promise]]
 name = "field-type-read-and-merged"
 says = "`put` merges: a Field it sets takes the type of the way it came in, so `--set` over a concealed Field makes it `STRING` and `--field-from-stdin` over a plain one makes it `CONCEALED`; a Field it does not name keeps its type."
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:14"
-check = ["test"]
+check = ["test a_fields_type_follows_how_its_value_came_in, a_merge_holds_every_field_put_named_and_every_one_it_kept"]
 
 [[promise]]
 name = "put-changing-neither-value-nor-type-writes-nothing"
 says = "A type is a change only for a Field this `put` sets, so a `put` that changes neither value nor type writes nothing."
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:14"
-check = ["test"]
+check = ["test a_fields_type_follows_how_its_value_came_in"]
 
 [[promise]]
 name = "field-type-changes-nothing-given-out"
 says = "The type changes only how 1Password shows a field: `get`, `env` and `list` give out the same as before."
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:16"
-check = ["test"]
+check = ["test a_fields_type_follows_how_its_value_came_in"]
 
 [[promise]]
 name = "concealed-items-read-as-they-are"
 says = "Items written when every value was `CONCEALED` read back as they are; nothing migrates them."
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:16"
-check = ["test"]
+check = ["test a_fields_type_follows_how_its_value_came_in"]
 
 # The one-time link's rules (ADR 0008), each kept by the tests of src/link/tests.rs.
 
@@ -184,55 +185,55 @@ check = ["test"]
 name = "link-token"
 says = "A link's token is 128 bits from the OS's CSPRNG, written as 32 lowercase hex digits, and is the whole of its path; a request's path is compared with it in constant time."
 source = "docs/adr/0008-the-one-time-links-rules.md:11"
-check = ["test"]
+check = ["test a_token_is_32_lowercase_hex_digits_fresh_each_time_and_the_whole_path, paths_differing_in_several_bytes_are_not_the_same"]
 
 [[promise]]
 name = "link-one-submission"
 says = "The first complete POST with the right token before expiry gives back the values, and no request after it does: each answers 410, \"This link was already used.\""
 source = "docs/adr/0008-the-one-time-links-rules.md:13"
-check = ["test"]
+check = ["test the_right_token_submits_once_then_every_request_is_gone, fields_over_plain_http_store_once_and_a_second_post_is_gone"]
 
 [[promise]]
 name = "link-expires-in-ten-minutes"
 says = "A link expires 10 minutes after it is made, one constant that the code and the page say; from then on each request answers 410, \"This link expired. Nothing was stored.\""
 source = "docs/adr/0008-the-one-time-links-rules.md:15"
-check = ["test"]
+check = ["test it_expires_at_exactly_ten_minutes_and_stores_nothing"]
 
 [[promise]]
 name = "link-lifetime-in-help"
 says = "The help of `put` and `init` says it from that constant too."
 source = "docs/adr/0008-the-one-time-links-rules.md:15"
-check = ["test"]
+check = ["test put_and_init_help_say_the_links_lifetime"]
 
 [[promise]]
 name = "link-refusals"
 says = "A wrong path answers 404 and a method other than GET or POST 405; a POST with an empty field answers the form again, 400, with \"Every field needs a value.\""
 source = "docs/adr/0008-the-one-time-links-rules.md:17"
-check = ["test"]
+check = ["test a_wrong_path_is_not_found_and_tells_a_stranger_nothing, any_other_path_is_not_found_and_consumes_nothing, another_method_is_not_allowed_and_uses_nothing, an_empty_field_asks_again_without_using_the_link"]
 
 [[promise]]
 name = "link-page"
 says = "The page names the Secret (`<service>/<account>`) and its Description, and has one input per Field it asks for: plain text for a `--show` Field, a password input for the rest; a Field already set shows only \"already set\", its value never on the page, and every piece of text on it is HTML-escaped."
 source = "docs/adr/0008-the-one-time-links-rules.md:19"
-check = ["test"]
+check = ["test the_page_names_the_secret_and_has_an_input_per_asked_field, every_piece_of_text_is_escaped, a_field_not_named_is_kept_and_shown_only_as_already_set"]
 
 [[promise]]
 name = "link-tailnet-only"
 says = "The link listens only on the tailnet address `tailscale ip` names that is on one of this host's interfaces; with no `tailscale` or no such address it stores nothing, and its refusal names what is missing."
 source = "docs/adr/0008-the-one-time-links-rules.md:21"
-check = ["test"]
+check = ["test it_listens_on_the_tailnet_address_only_ipv4_first, without_tailscale_or_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing, without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read"]
 
 [[promise]]
 name = "link-https-or-http-with-why"
 says = "With a certificate from `tailscale cert` the link is HTTPS; when `tailscale cert` fails it is plain HTTP on the tailnet, and the reason printed with it gives the error and the fix: an admin runs `sudo tailscale set --operator=<user>`, and HTTPS Certificates are on for the tailnet."
 source = "docs/adr/0008-the-one-time-links-rules.md:23"
-check = ["test"]
+check = ["test a_certificate_means_https_else_plain_http_with_why_and_the_fix, a_bare_put_over_https_stores_one_value"]
 
 [[promise]]
 name = "cert-and-key-on-stdout-never-a-file"
 says = "The certificate and key come from `tailscale cert --cert-file - --key-file -`, on its stdout, never through a file."
 source = "docs/adr/0010-tls-through-rustls-and-graviola.md:5"
-check = ["test"]
+check = ["test a_bare_put_over_https_stores_one_value"]
 
 # Writes that wait and writes that are staged (ADRs 0016, 0017, 0021), kept by tests/secrets.rs and tests/init.rs on the stand-in Core.
 
@@ -240,49 +241,49 @@ check = ["test"]
 name = "a-write-that-waits-answers-pending"
 says = "After that Sync, a write opcore answers as waiting (the rate limit, the network, 1Password down) is no failure: it waits sealed in `copy.pending`, opcore's warning goes to stderr, and the answer carries `\"pending\": true` (`false` for every write that went through, or no write)."
 source = "docs/adr/0016-a-write-1password-cannot-take-waits.md:8"
-check = ["test"]
+check = ["test a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it, put_and_rm_wait_on_this_host_while_1password_cannot_be_reached"]
 
 [[promise]]
 name = "init-probe-that-waits-refused"
 says = "`init --check`'s probe that waits is refused at its check (`probe_written`, `probe_removed`): a write that reached only the local file proves no grant."
 source = "docs/adr/0016-a-write-1password-cannot-take-waits.md:9"
-check = ["test"]
+check = ["test a_probe_that_waits_for_the_vault_is_refused"]
 
 [[promise]]
 name = "pending-sealed-under-the-token"
 says = "`copy.pending` is sealed under the token as the Copy is, so decision record 2's invariant stands"
 source = "docs/adr/0016-a-write-1password-cannot-take-waits.md:10"
-check = ["test"]
+check = ["test a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it, put_and_rm_wait_on_this_host_while_1password_cannot_be_reached"]
 
 [[promise]]
 name = "list-marks-pending"
 says = "`list` marks a Secret whose write waits `\"pending\": true`."
 source = "docs/adr/0017-a-write-whose-sync-cannot-reach-1password-waits-too.md:20"
-check = ["test"]
+check = ["test put_and_rm_wait_on_this_host_while_1password_cannot_be_reached, writes_are_staged_and_push_sends_them_in_one_batch"]
 
 [[promise]]
 name = "never-synced-copy-takes-no-write"
 says = "A Copy that never synced cannot take a write: it fails, as it cannot tell a new name from one another host made."
 source = "docs/adr/0017-a-write-whose-sync-cannot-reach-1password-waits-too.md:22"
-check = ["test"]
+check = ["test a_miss_whose_sync_fails_answers_from_the_copy_with_a_warning"]
 
 [[promise]]
 name = "push-sends-every-staged-change-in-one-request"
 says = "`optokens push` sends every staged change in one process, one sign-in, its reads and writes the account's requests (decision record 23): each Secret's changes folded into one write (opcore's push), each made on the item as 1Password holds it then, then the pull of a Sync."
 source = "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:12"
-check = ["test"]
+check = ["test writes_are_staged_and_push_sends_them_in_one_batch, docs_budget_md_is_what_each_command_spends"]
 
 [[promise]]
 name = "now-writes-through"
 says = "`--now` on `put`, `mv` and `rm` syncs first and writes through, as decision record 20 has every write do: for a change another host needs right away."
 source = "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:13"
-check = ["test"]
+check = ["test put_list_get_env_rm_a_profile, mv_renames_a_secret_in_place_with_one_sync_and_one_write, docs_budget_md_is_what_each_command_spends"]
 
 [[promise]]
 name = "staged-changes-reach-1password-only-at-a-push"
 says = "Changes reach 1Password and other hosts only at a push."
 source = "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:15"
-check = ["test"]
+check = ["test writes_are_staged_and_push_sends_them_in_one_batch"]
 
 # The release (ADR 0022).
 
@@ -298,11 +299,11 @@ kept_forever = true
 name = "commands-budget-recorded"
 says = "Every command's scenario on the stand-in Core asserts its Core calls and the reads, writes and account requests they spend, and `docs/budget.md` is their table: `tests/budget.rs` generates it, fails when it is stale, and `UPDATE_BUDGET=1` rewrites it."
 source = "docs/adr/0018-every-commands-budget-is-recorded.md:7"
-check = ["test"]
+check = ["test docs_budget_md_is_what_each_command_spends"]
 
 # Sites (ADR 0024).
 [[promise]]
 name = "bad-site-file-breaks-no-other-read"
 says = "The site file is read only then, so a bad one breaks no other read."
 source = "docs/adr/0024-a-secret-may-be-limited-to-sites.md:13"
-check = ["test"]
+check = ["test a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_sites"]
