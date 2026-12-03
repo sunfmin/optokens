@@ -65,6 +65,19 @@ fn an_unknown_topic_is_refused_naming_the_topics() {
     );
 }
 
+/// The link's lifetime, `link::LIFETIME`, is in the help of `put` and `init`.
+#[test]
+fn put_and_init_help_say_the_links_lifetime() {
+    for command in ["put", "init"] {
+        let (code, help, _) = optokens(&[command, "--help"]);
+        assert_eq!(code, 0);
+        assert!(
+            help.contains("within 10 minutes"),
+            "{command} --help lacks the link's lifetime: {help}"
+        );
+    }
+}
+
 #[test]
 fn put_help_says_what_the_link_serves_where_for_how_long_and_what_it_answers() {
     let (code, help, _) = optokens(&["put", "--help"]);
