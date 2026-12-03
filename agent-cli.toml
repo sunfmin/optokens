@@ -1,5 +1,5 @@
-# What optokens chose of agent-cli's rules, and each rule it keeps otherwise
-# with the decision record that says why (`agent-cli help alignment`).
+# optokens is a tool made by hand, before `agent-cli new`: no skeleton, no
+# capability (`agent-cli help alignment`).
 name = "optokens"
 with = []
 release = true
