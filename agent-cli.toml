@@ -1,0 +1,9 @@
+# What optokens chose of agent-cli's rules, and each rule it keeps otherwise
+# with the decision record that says why (`agent-cli help alignment`).
+name = "optokens"
+with = []
+release = true
+
+[[departure]]
+rule = "flux"
+adr = "docs/adr/0006-no-flux.md"
