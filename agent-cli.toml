@@ -1,0 +1,9 @@
+# optokens is a tool made by hand, before `agent-cli new`: no skeleton, no
+# capability (`agent-cli help alignment`).
+name = "optokens"
+with = []
+release = true
+
+[[departure]]
+rule = "flux"
+adr = "docs/adr/0006-no-flux.md"
