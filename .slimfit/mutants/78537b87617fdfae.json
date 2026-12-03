@@ -1,0 +1,21 @@
+{
+  "tree": "d12217cb280a8be2f559ff504f326cf61a7a7521+d1fba762150c532c",
+  "picker": "codex:01a23be6-7256-73e1-899d-0c8fff7d97c1:default",
+  "author": "claude-code:b25153f7-ffe3-5b78-9923-14cf09c2d2be:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/cli.rs:637:67: replace == with != in run",
+        "why": "Flipping the second comparison can send an unknown command’s refusal to stderr while preserving get’s stderr behavior, and the deleted test checked for the fix in stdout.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "tests/binary.rs:58: an_unknown_command_is_refused_with_its_fix"
+    ]
+  },
+  "added_lines": 0
+}
