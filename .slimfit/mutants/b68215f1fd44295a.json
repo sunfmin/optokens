@@ -1,0 +1,28 @@
+{
+  "tree": "cd7fb873f9bdc47e802b08605c72363ac9db9afa+d60f25dbe60416ee",
+  "picker": "codex:01a23fa1-6201-7fb1-bf18-1101087c399b:default",
+  "author": "claude-code:f777f79b-4b42-5346-88f6-193b9d4a5448:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/undo.rs:47:38: replace || with && in write",
+        "why": "A field-only change can fall through to the layout-rewrite reason, which still satisfies the field-change tests's checks for irreversibility and absence of secret values.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "src/account.rs:248:23: replace match guard e.kind() == std::io::ErrorKind::NotFound with true in save_site",
+        "why": "A failed removal can masquerade as a successful no-op, and the added CLI cases clear ordinary site files.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/account.rs:248:23: replace match guard e.kind() == std::io::ErrorKind::NotFound with false in save_site",
+        "why": "Clearing an absent site becomes an error, while the added no-op check repeats a site assignment and never clears an absent file.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 157
+}

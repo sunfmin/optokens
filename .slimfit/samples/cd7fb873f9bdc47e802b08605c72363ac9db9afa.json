@@ -1,0 +1,33 @@
+{
+  "tip": "cd7fb873f9bdc47e802b08605c72363ac9db9afa",
+  "from": "0581f87fb77faff243493b77dbf83ea550feabdd",
+  "pool": 51,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/account.rs:218:5: replace save_site -> Result<(Option<Site>, bool, Option<String>), Refusal> with Ok((None, false, None))",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/undo.rs:62:20: replace != with == in write",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:255:5: replace annotated -> Result<Value, Vec<Refusal>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:424:5: replace moved -> Result<Value, Vec<Refusal>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/undo.rs:105:5: replace site -> Undo with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "src/account.rs:218:5: replace save_site -> Result<(Option<Site>, bool, Option<String>), Refusal> with Ok((None, true, Some(\"xyzzy\".into())))",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
