@@ -12,6 +12,7 @@ use crate::refusal::Refusal;
 use crate::secret::{self, Field, Kind, Name, Put, Visibility};
 use crate::serve::Endpoint;
 use crate::store::{Found, Store, Writes};
+use crate::undo::{self, Undo};
 use serde_json::{Value, json};
 
 // `put`'s command line; its help is the manual's.
@@ -183,13 +184,17 @@ fn put_secret(
         }
     }
     let (changed, pending) = written(&mut store, found.as_ref(), &name, &merged)?;
-    Ok(json!({
-        "secret": name.to_string(),
-        "changed": changed,
-        "pending": pending,
-        "kind": merged.kind.name(),
-        "fields": merged.labels(),
-    }))
+    let undo = changed.then(|| undo::write(&name, existing, &merged, args.now));
+    Ok(Undo::answered(
+        undo,
+        json!({
+            "secret": name.to_string(),
+            "changed": changed,
+            "pending": pending,
+            "kind": merged.kind.name(),
+            "fields": merged.labels(),
+        }),
+    ))
 }
 
 /// Writes `merged` over `found`, the Secret `name` as held, when that
@@ -222,7 +227,7 @@ pub struct AnnotateArgs {
     /// The Secret's account.
     #[arg(long, default_value = secret::DEFAULT_ACCOUNT, verbatim_doc_comment)]
     account: String,
-    /// Structured data about the Secret for a program to read, one JSON object such as `{"account_id":"..."}`: it replaces the stored Meta.
+    /// Structured data about the Secret for a program to read, one JSON object such as `{"account_id":"..."}`: it replaces the stored Meta; `""` clears it.
     #[arg(
         long,
         value_name = "JSON",
@@ -264,11 +269,15 @@ fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
     };
     let merged = secret::merge(&name, Some(&found.secret), &put)?;
     let (changed, pending) = written(&mut store, Some(&found), &name, &merged)?;
-    Ok(json!({
-        "secret": name.to_string(),
-        "changed": changed,
-        "pending": pending,
-    }))
+    let undo = changed.then(|| undo::write(&name, Some(&found.secret), &merged, args.now));
+    Ok(Undo::answered(
+        undo,
+        json!({
+            "secret": name.to_string(),
+            "changed": changed,
+            "pending": pending,
+        }),
+    ))
 }
 
 /// The link's description and Fields: the `asked` Fields (a plain one's
@@ -432,7 +441,10 @@ fn moved(
         .write(Some(&found), &new, &found.secret)
         .map_err(|r| vec![r])?
         .waits();
-    Ok(json!({ "secret": new.to_string(), "from": old.to_string(), "pending": pending }))
+    Ok(Undo::answered(
+        Some(undo::mv(&old, &new, now)),
+        json!({ "secret": new.to_string(), "from": old.to_string(), "changed": true, "pending": pending }),
+    ))
 }
 
 /// Removes the Secret; nothing to remove is no fault.
@@ -449,9 +461,10 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
             Ok((name, found.is_some(), pending))
         });
     match removed {
-        Ok((name, changed, pending)) => Answer::json(
-            &json!({ "secret": name.to_string(), "changed": changed, "pending": pending }),
-        ),
+        Ok((name, changed, pending)) => Answer::json(&Undo::answered(
+            changed.then(|| undo::rm_removed(&name)),
+            json!({ "secret": name.to_string(), "changed": changed, "pending": pending }),
+        )),
         Err(faults) => Answer::refused(faults),
     }
 }
@@ -459,11 +472,14 @@ pub fn rm(env: &Env, service: &str, account: &str, now: bool) -> Answer {
 /// Sets this host's Site to `site`, or with `None` clears it.
 pub fn site(env: &Env, site: Option<&str>) -> Answer {
     match account::save_site(env, site) {
-        Ok((site, changed)) => Answer::json(&json!({
-            "site": site.as_ref().map(|s| &s.name),
-            "file": site.as_ref().map(|s| &s.file),
-            "changed": changed,
-        })),
+        Ok((site, changed, before)) => Answer::json(&Undo::answered(
+            changed.then(|| undo::site(before.as_deref())),
+            json!({
+                "site": site.as_ref().map(|s| &s.name),
+                "file": site.as_ref().map(|s| &s.file),
+                "changed": changed,
+            }),
+        )),
         Err(refusal) => Answer::refused(vec![refusal]),
     }
 }

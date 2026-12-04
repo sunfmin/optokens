@@ -87,6 +87,8 @@ fn the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run
             "token": { "from": "file", "at": token_file },
             "vault": { "name": "optokens", "file": config.join("vault") },
             "checks": ["vault_listed", "vault_read", "probe_written", "probe_read_back", "probe_removed"],
+            "undo": null,
+            "irreversible": "it wrote the service account's token over the token file, and putting the old one back would need a secret value on a command line: run `optokens init` again with the old token",
         })
     );
     assert_eq!(mode(&config), 0o700);

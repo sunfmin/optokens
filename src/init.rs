@@ -10,6 +10,7 @@ use crate::refusal::Refusal;
 use crate::secret::{DEFAULT_ACCOUNT, Kind, Name, Secret, Values};
 use crate::serve::Endpoint;
 use crate::store::{Store, Writes, Written};
+use crate::undo::{self, Undo};
 use agent_help::Table;
 use serde_json::{Value, json};
 
@@ -71,11 +72,13 @@ fn run(env: &Env, args: InitArgs) -> Result<Value, Vec<Refusal>> {
         }
         vec![refusal]
     })?;
-    Ok(json!({
+    let answer = json!({
         "token": source.json(),
         "vault": { "name": vault.name, "file": vault.file },
         "checks": Check::ENTRIES.iter().map(|e| e.name).collect::<Vec<_>>(),
-    }))
+    });
+    // `--check` writes nothing; the probe it writes it removes.
+    Ok(Undo::answered((!args.check).then(undo::init), answer))
 }
 
 /// The token a person submits on the link for `vault`, trimmed; refused,

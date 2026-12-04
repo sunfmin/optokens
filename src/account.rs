@@ -208,12 +208,18 @@ pub fn site(env: &Env) -> Result<Option<Site>, Refusal> {
 }
 
 /// Writes `site` into the site file, or with `None` removes it; and whether
-/// that changed it. Refused, writing nothing, when `site` is no Site. The
+/// that changed it, and the Site the file held before (`None`: no file).
+/// Refused, writing nothing, when `site` is no Site. The
 /// config directory is made as [`save`] makes it.
-pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), Refusal> {
+pub fn save_site(
+    env: &Env,
+    site: Option<&str>,
+) -> Result<(Option<Site>, bool, Option<String>), Refusal> {
     let dir = config_dir(env)?;
     let file = dir.join(SITE_FILE);
-    let before = std::fs::read_to_string(&file).ok();
+    let before = std::fs::read_to_string(&file)
+        .ok()
+        .map(|b| b.trim().to_string());
     let cannot = |e: std::io::Error| {
         Refusal::new(
             format!("cannot write `{}`: {e}", file.display()),
@@ -223,7 +229,7 @@ pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), 
     match site {
         Some(name) => {
             crate::secret::parse_site(name, "the Site")?;
-            let changed = before.as_deref().map(str::trim) != Some(name);
+            let changed = before.as_deref() != Some(name);
             if changed {
                 make_private_dir(&dir).map_err(cannot)?;
                 replace(&file, name).map_err(cannot)?;
@@ -234,11 +240,12 @@ pub fn save_site(env: &Env, site: Option<&str>) -> Result<(Option<Site>, bool), 
                     file,
                 }),
                 changed,
+                before,
             ))
         }
         None => match std::fs::remove_file(&file) {
-            Ok(()) => Ok((None, true)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((None, false)),
+            Ok(()) => Ok((None, true, before)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((None, false, None)),
             Err(e) => Err(cannot(e)),
         },
     }

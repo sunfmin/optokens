@@ -1,0 +1,10 @@
+{
+  "tree": "07651f5c9643623e7a8a690ca642fba8c7c4a457+d1fba762150c532c",
+  "lines": 123,
+  "serves": "optokens#122",
+  "considered": "reusing secret::shell_word, single_quoted, Name::flag, Sites::stored and parse_site rather than new quoting; folding undo into commands.rs instead of src/undo.rs (kept apart so it is pure and unit-tested); help text and tests are the rest of the growth",
+  "reviewer": "codex:01a23f9b-f544-72a0-9c64-dc9c36e4b4cb:default",
+  "author": "claude-code:3f670685-1720-5905-b2eb-f7e845657480:opus",
+  "cut": "In src/undo.rs, replace Lines(Vec<String>) with a single command string and serialize it as a one-element undo array, since put changes descriptions and annotate changes Meta and Sites in separate invocations. Return the description command directly, keep both annotation flags on one command, and reuse Name::flag() for the reverse mv's --account. Delete the unit case that combines a description change with annotation changes, since tests/secrets.rs already runs both undo paths through the CLI.",
+  "answer": "made every cut: Undo::Line(String) answered as a one-element array, the description line returned directly, both annotate flags on one line, Name::flag() for mv's --account, the combined unit case replaced by a meta-and-sites one; growth went 140 -> 123"
+}

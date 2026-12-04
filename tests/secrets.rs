@@ -83,7 +83,8 @@ fn put_list_get_env_rm_a_profile() {
     assert_eq!(
         put.json(),
         json!({ "secret": "glm/default", "changed": true, "pending": false, "kind": "profile",
-                "fields": ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"] })
+                "fields": ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"],
+                "undo": ["optokens rm glm --now"] })
     );
     assert_eq!(
         calls(&host),
@@ -176,7 +177,7 @@ fn put_list_get_env_rm_a_profile() {
     let rm = run(&host, &["rm", "--now", "glm"]);
     assert_eq!(
         rm.json(),
-        json!({ "secret": "glm/default", "changed": true, "pending": false })
+        json!({ "secret": "glm/default", "changed": true, "pending": false, "undo": null, "irreversible": "it removed `glm/default` with its values, and putting them back would put a secret value on a command line" })
     );
     assert_eq!(calls(&host), synced(&["ItemsDeleteAll"]));
     assert_eq!(host.items(), json!([]), "deleted, not archived");
@@ -559,7 +560,8 @@ fn a_single_value_is_got_bare_and_never_exported() {
     );
     assert_eq!(
         described.json(),
-        json!({ "secret": "cloudflare/default", "changed": true, "pending": false, "kind": "static", "fields": null })
+        json!({ "secret": "cloudflare/default", "changed": true, "pending": false, "kind": "static", "fields": null,
+                "undo": ["optokens put cloudflare --description '' --now"] })
     );
     assert_eq!(run(&host, &["get", "cloudflare"]).stdout, "cf-token");
 }
@@ -863,7 +865,8 @@ fn a_secret_titled_with_a_slash_is_found_by_every_command_and_put_retitles_it_in
     );
     assert_eq!(
         put.json(),
-        json!({ "secret": "bark/default", "changed": true, "pending": false, "kind": "static", "fields": ["URL"] })
+        json!({ "secret": "bark/default", "changed": true, "pending": false, "kind": "static", "fields": ["URL"],
+                "undo": null, "irreversible": "it rewrote the item of `bark/default`, which an earlier optokens wrote, in this optokens' layout, and no command writes the old layout" })
     );
     assert_eq!(calls(&host).last().unwrap(), "ItemsPut");
     assert_eq!(items().as_array().unwrap().len(), 1);
@@ -1109,7 +1112,8 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     );
     assert_eq!(
         annotated.json(),
-        json!({ "secret": "cloudflare/default", "changed": true, "pending": false }),
+        json!({ "secret": "cloudflare/default", "changed": true, "pending": false,
+                "undo": ["optokens annotate cloudflare --meta '' --now"] }),
         "{}",
         annotated.stderr
     );
@@ -1356,7 +1360,8 @@ fn mv_renames_a_secret_in_place_with_one_sync_and_one_write() {
         (mv.code, mv.json()),
         (
             0,
-            json!({ "secret": "claude/ultra", "from": "agent-account/default", "pending": false })
+            json!({ "secret": "claude/ultra", "from": "agent-account/default", "changed": true, "pending": false,
+                "undo": ["optokens mv claude agent-account --account ultra --to-account default --now"] })
         )
     );
     let methods = calls(&host);
@@ -1626,7 +1631,7 @@ fn put_and_rm_wait_on_this_host_while_1password_cannot_be_reached() {
     assert_eq!(rm.code, 0, "{}{}", rm.stdout, rm.stderr);
     assert_eq!(
         rm.json(),
-        json!({ "secret": "gone/default", "changed": true, "pending": true })
+        json!({ "secret": "gone/default", "changed": true, "pending": true, "undo": null, "irreversible": "it removed `gone/default` with its values, and putting them back would put a secret value on a command line" })
     );
     let bad = ran(&["put", "--now", "a/b", "--set", "A=1"]);
     assert_eq!(kinds(&bad.json()), ["bad_name"]);
@@ -1963,7 +1968,7 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
     let set = run(&host, &["site", "cn"]);
     assert_eq!(
         set.json(),
-        json!({ "site": "cn", "file": host.config().join("site"), "changed": true })
+        json!({ "site": "cn", "file": host.config().join("site"), "changed": true, "undo": ["optokens site --clear"] })
     );
     refused(run(&host, &get), "this host's Site is `cn`");
     refused(
@@ -1996,7 +2001,7 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
     // Cleared, the host is in no Site again.
     assert_eq!(
         run(&host, &["site", "--clear"]).json(),
-        json!({ "site": null, "file": null, "changed": true })
+        json!({ "site": null, "file": null, "changed": true, "undo": ["optokens site jp"] })
     );
     assert_eq!(run(&host, &["doctor"]).json()["found"]["site"], Value::Null);
     refused(run(&host, &get), "this host has no Site");
@@ -2068,4 +2073,196 @@ fn a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_s
             .any(|f| f["kind"] == "bad_site"),
         "{doctor}"
     );
+}
+
+/// What a write's undo must put back: every Secret as `get --json` reads
+/// it, the Secrets `list` shows, the changes staged, and the host's Site.
+fn world(host: &Host) -> Value {
+    let list = run(host, &["list"]).json();
+    let gets: Vec<Value> = list["secrets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let (service, account) = (
+                s["service"].as_str().unwrap(),
+                s["account"].as_str().unwrap(),
+            );
+            run(host, &["get", service, "--account", account, "--json"]).json()
+        })
+        .collect();
+    json!({
+        "list": list,
+        "gets": gets,
+        "doctor_site": run(host, &["doctor"]).json()["found"]["site"],
+    })
+}
+
+/// Runs each line of `undo` as a shell runs it, `optokens` being this binary.
+fn undone(host: &Host, undo: &Value) {
+    for line in undo.as_array().unwrap_or_else(|| panic!("no undo: {undo}")) {
+        let line = line.as_str().unwrap();
+        let ran = host.bash(&format!(r#"optokens() {{ "$0" "$@"; }}; {line}"#), &[TOKEN]);
+        assert_eq!(ran.code, 0, "{line}: {}{}", ran.stdout, ran.stderr);
+    }
+}
+
+/// Each reversible write, then its `undo`, leaves the world as it was;
+/// a write that changes nothing answers no `undo`.
+#[test]
+fn a_writes_undo_puts_the_world_back() {
+    let host = host();
+    let seeded = piped(
+        &host,
+        &[
+            "put",
+            "--now",
+            "db",
+            "--account",
+            "ci",
+            "--set",
+            "User=svc",
+            "--field-from-stdin",
+            "Password",
+            "--description",
+            "it's the db",
+        ],
+        "s3cret",
+    );
+    assert_eq!(seeded.code, 0, "{}", seeded.stdout);
+    let meta = run(
+        &host,
+        &[
+            "annotate",
+            "--now",
+            "db",
+            "--account",
+            "ci",
+            "--meta",
+            r#"{"a":1}"#,
+            "--sites",
+            "jp",
+        ],
+    );
+    assert_eq!(meta.code, 0, "{}", meta.stdout);
+    assert_eq!(run(&host, &["site", "jp"]).code, 0);
+    assert_eq!(run(&host, &["push"]).code, 0);
+    let staged = |host: &Host| {
+        run(host, &["status"]).json()["pending"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+
+    let writes: &[&[&str]] = &[
+        &["put", "fresh", "--set", "A=1"],
+        &["put", "--now", "fresh", "--set", "A=1"],
+        &["put", "db", "--account", "ci", "--description", "new"],
+        &["put", "db", "--account", "ci", "--description", ""],
+        &[
+            "annotate",
+            "db",
+            "--account",
+            "ci",
+            "--meta",
+            r#"{"b":[2]}"#,
+        ],
+        &[
+            "annotate",
+            "db",
+            "--account",
+            "ci",
+            "--meta",
+            "",
+            "--sites",
+            "",
+        ],
+        &[
+            "annotate",
+            "--now",
+            "db",
+            "--account",
+            "ci",
+            "--sites",
+            "cn,jp",
+        ],
+        &["mv", "db", "db2", "--account", "ci", "--to-account", "x"],
+        &["mv", "--now", "db", "other", "--account", "ci"],
+        &["site", "cn"],
+        &["site", "--clear"],
+    ];
+    for write in writes {
+        let before = world(&host);
+        let pending = staged(&host);
+        let ran = run(&host, write);
+        assert_eq!(ran.code, 0, "{write:?}: {}", ran.stdout);
+        let answer = ran.json();
+        assert_eq!(answer["changed"], true, "{write:?}: {answer}");
+        undone(&host, &answer["undo"]);
+        // An undo of a staged write is staged too: the Copy reads as before
+        // at once, and the push folds both into what was there.
+        let unmarked = |mut world: Value| {
+            for secret in world["list"]["secrets"].as_array_mut().unwrap() {
+                secret.as_object_mut().unwrap().remove("pending");
+            }
+            world
+        };
+        assert_eq!(
+            unmarked(world(&host)),
+            unmarked(before.clone()),
+            "{write:?} then {}",
+            answer["undo"]
+        );
+        assert!(staged(&host) >= pending);
+        assert_eq!(run(&host, &["push"]).code, 0);
+        assert_eq!(staged(&host), 0);
+        assert_eq!(
+            world(&host),
+            before,
+            "{write:?} then {}, pushed",
+            answer["undo"]
+        );
+    }
+
+    // Writing what is there changes nothing, and answers no undo.
+    for write in [
+        &["annotate", "db", "--account", "ci", "--sites", "jp"][..],
+        &["put", "db", "--account", "ci", "--set", "User=svc"],
+        &["site", "jp"],
+        &["rm", "nothing"],
+    ] {
+        let answer = run(&host, write).json();
+        assert_eq!(answer["changed"], false, "{write:?}: {answer}");
+        assert!(answer.get("undo").is_none(), "{write:?}: {answer}");
+    }
+}
+
+/// A write that would need a secret value back answers `"undo": null`
+/// and why, and no line or reason it answers carries a value.
+#[test]
+fn a_write_that_needs_a_value_back_is_irreversible_and_names_none() {
+    let host = host();
+    let made = piped(
+        &host,
+        &["put", "db", "--field-from-stdin", "Password"],
+        "0ld-v4lue",
+    );
+    assert_eq!(made.json()["undo"], json!(["optokens rm db"]));
+    for (args, stdin) in [
+        (
+            &["put", "db", "--field-from-stdin", "Password"][..],
+            "n3w-v4lue",
+        ),
+        (&["put", "db", "--field-from-stdin", "Token"], "added-v4lue"),
+        (&["rm", "db"], ""),
+    ] {
+        let ran = piped(&host, args, stdin);
+        let answer = ran.json();
+        assert_eq!(answer["changed"], true, "{args:?}: {answer}");
+        assert_eq!(answer["undo"], Value::Null, "{args:?}");
+        assert!(answer["irreversible"].is_string(), "{args:?}: {answer}");
+        for value in ["0ld-v4lue", "n3w-v4lue", "added-v4lue"] {
+            assert!(!ran.stdout.contains(value), "{args:?}: {}", ran.stdout);
+        }
+    }
 }

@@ -29,6 +29,7 @@ pub(crate) const EXIT_ERROR: i32 = 2;
 /// ## Rules to know first
 ///
 /// - A secret's value is never in any process's command line (`ps` does not show it) and never in a file in plaintext: optokens runs no program to reach 1Password (it runs 1Password's own SDK Core inside itself), and its Copy of the vault is sealed.
+/// - A write that changed something answers `undo`, the `optokens` command lines that put things back as they were, in order; one that changed nothing answers none. A write that cannot be undone without a secret value on a command line answers `"undo": null` and `irreversible`, why: `rm`, a `put` that changes a Secret's Fields, and `init`.
 /// - `put`, `mv` and `rm` stage their change on this host and answer at once with `"pending": true`, reaching no 1Password: the change is sealed in `{const:PENDING_FILE}` beside the Copy, `get`, `env` and `list` on this host show it at once, `list` marks its Secret `"pending": true`, and every read says on stderr, in one `warning:` line, how many changes wait, their file, and `{const:PUSH}`, which sends them. `optokens status` lists them. They reach 1Password, and other hosts, only at a push: `{const:PUSH}`, a write's `--now`, or a `--fresh`, each sending every staged change in one process, one sign-in, in batch calls (every read and write is one of the account's daily requests), each Secret's changes folded into one write. Until then they live only on this host: a host lost before a push loses them, and the file is never rebuilt. Stage a run of changes, then push once.
 /// - `get`, `env` and `list` answer from the Copy, the sealed copy of the vault's Secrets in the config directory, with no network however long ago it was synced. optokens reaches 1Password only at a push, at a `get` or `env` of a Secret the Copy lacks, or when there is no Copy yet. Give `--fresh` right after a Secret was changed on another host: until then a read answers as the Copy holds it. A `get` or `env` of a Secret the Copy lacks syncs once (pushing what is staged), then answers it or refuses `not_found`; when that Sync fails (no network, 1Password down), it answers from the Copy, with one line on stderr, `warning: 1Password could not be synced (<why>); answering from the local copy synced <age> ago`. With no Copy yet, a read whose Sync fails refuses (`vault_failed`), and a write syncs first. A push makes each change on the item as 1Password holds it then: a Field another host changed meanwhile is kept, and one both changed takes this host's value, named in a `warning:` line. A change 1Password cannot take now (no network, the rate limit, 1Password down) stays staged for the next push; one it refuses for good is dropped, named in a `warning:` line.
 /// - A staged write sees only what the Copy holds: a `put` of a Secret another host made since this host's last Sync makes a second item of it at the push. Run `optokens list --fresh` first, or give the write `--now`, which syncs first. `--now` and `--fresh` fail when their Sync fails, except a `put --now` or `rm --now` whose Sync cannot reach 1Password (no network, the rate limit, 1Password down): it goes on from the Copy as held, its change stays staged, and stderr says `1Password could not be reached (<why>); {const:WAITS}`.
@@ -138,9 +139,10 @@ enum Cmd {
     /// - `token`: `from` (`file`, or with `--check` maybe `env`) and `at`, the token file or the variable.
     /// - `vault`: `name`, and `file`, the vault file (`null` with `--check` and no vault file).
     /// - `checks`: the checks made, every one passed.
+    /// - `undo`: `null`, and `irreversible`, why: it wrote a token over the token file, and the old one would come back only on a command line. Not with `--check`, which writes nothing.
     ///
     /// ```json
-    /// { "token": { "from": "file", "at": "/home/ci/.config/optokens/token" }, "vault": { "name": "optokens", "file": "/home/ci/.config/optokens/vault" }, "checks": ["vault_listed", "vault_read", "probe_written", "probe_read_back", "probe_removed"] }
+    /// { "token": { "from": "file", "at": "/home/ci/.config/optokens/token" }, "vault": { "name": "optokens", "file": "/home/ci/.config/optokens/vault" }, "checks": ["vault_listed", "vault_read", "probe_written", "probe_read_back", "probe_removed"], "undo": null, "irreversible": "it wrote the service account's token over the token file, ..." }
     /// ```
     ///
     /// ## What it may refuse
@@ -166,10 +168,10 @@ enum Cmd {
     ///
     /// ## What it answers
     ///
-    /// `site`, this host's Site now (`null` after `--clear`); `file`, the site file (`null` after `--clear`); and `changed`, `false` when the host's Site already was that:
+    /// `site`, this host's Site now (`null` after `--clear`); `file`, the site file (`null` after `--clear`); `changed`, `false` when the host's Site already was that; and when it changed, `undo`, the `optokens site` line that puts the Site before back (`optokens site --clear` for none):
     ///
     /// ```json
-    /// { "site": "jp", "file": "/home/ci/.config/optokens/site", "changed": true }
+    /// { "site": "jp", "file": "/home/ci/.config/optokens/site", "changed": true, "undo": ["optokens site --clear"] }
     /// ```
     ///
     /// ## What it may refuse
@@ -227,9 +229,10 @@ enum Cmd {
     /// - `pending`: `true` when the change is staged on this host for the next push: always, without `--now`, a value entered on the one-time link among them; with `--now`, when 1Password could not take it now. `false` when `--now` pushed it, or nothing was written.
     /// - `kind`: `static` or `profile`.
     /// - `fields`: the Secret's labels now, `null` for a single value.
+    /// - `undo`, when it changed: for a new Secret, its `optokens rm`; for a new description, the `optokens put --description` that puts the old one back. A `put` that changed a stored Secret's Fields is irreversible, since its undo would put a value on a command line or drop a Field: `undo` is `null`, and `irreversible` says why. So is the first `put` that rewrites an item an earlier optokens wrote.
     ///
     /// ```json
-    /// { "secret": "deploy-db/default", "changed": true, "pending": true, "kind": "static", "fields": ["Username", "Password"] }
+    /// { "secret": "deploy-db/default", "changed": true, "pending": true, "kind": "static", "fields": ["Username", "Password"], "undo": ["optokens rm deploy-db"] }
     /// ```
     ///
     /// ## What it may refuse
@@ -253,16 +256,17 @@ enum Cmd {
     ///
     /// ## What it reads and writes
     ///
-    /// It reads the Secret from the Copy, its staged changes made, replaces what this `annotate` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first and pushes before it answers, as `put --now` does. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read, one JSON object; anything else is refused (`bad_meta`). `--sites jp,cn` replaces the Sites the Secret may be read on (`optokens site --help`): `get` and `env` refuse it, `wrong_site`, on a host in none of them; `--sites ""` clears them, so it is read anywhere, as a Secret is without them. Give one or both; what it does not name is kept, its Fields, kind and description among them.
+    /// It reads the Secret from the Copy, its staged changes made, replaces what this `annotate` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first and pushes before it answers, as `put --now` does. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read, one JSON object; anything else is refused (`bad_meta`); `--meta ""` (or `{}`) clears it. `--sites jp,cn` replaces the Sites the Secret may be read on (`optokens site --help`): `get` and `env` refuse it, `wrong_site`, on a host in none of them; `--sites ""` clears them, so it is read anywhere, as a Secret is without them. Give one or both; what it does not name is kept, its Fields, kind and description among them.
     ///
     /// ## What it answers
     ///
     /// - `secret`: `<service>/<account>`.
     /// - `changed`: whether it wrote; `false` when the Secret already held what it was given.
     /// - `pending`: `true` when the change is staged on this host for the next push (always, without `--now`); `false` when `--now` pushed it, or nothing was written.
+    /// - `undo`, when it changed: the `optokens annotate` line that puts the Meta and Sites before back.
     ///
     /// ```json
-    /// { "secret": "cloudflare/default", "changed": true, "pending": true }
+    /// { "secret": "cloudflare/default", "changed": true, "pending": true, "undo": ["optokens annotate cloudflare --meta ''"] }
     /// ```
     ///
     /// ## What it may refuse
@@ -391,10 +395,10 @@ enum Cmd {
     ///
     /// ## What it answers
     ///
-    /// `secret`, the new `<service>/<account>`; `from`, the old; and `pending`, `true` when the edit is staged for the next push (always, without `--now`), `false` when `--now` pushed it:
+    /// `secret`, the new `<service>/<account>`; `from`, the old; `changed`, always `true`; `pending`, `true` when the edit is staged for the next push (always, without `--now`), `false` when `--now` pushed it; and `undo`, the `optokens mv` back:
     ///
     /// ```json
-    /// { "secret": "claude/ultra", "from": "agent-account/default", "pending": true }
+    /// { "secret": "claude/ultra", "from": "agent-account/default", "changed": true, "pending": true, "undo": ["optokens mv claude agent-account --account ultra --to-account default"] }
     /// ```
     ///
     /// ## What it may refuse
@@ -430,10 +434,10 @@ enum Cmd {
     ///
     /// ## What it answers
     ///
-    /// `secret`, `<service>/<account>`; `changed`, `false` when there was no such Secret, which is no fault, so it can run again; and `pending`, `true` when the delete is staged for the next push (always, without `--now`), `false` when `--now` pushed it, or there was nothing to delete.
+    /// `secret`, `<service>/<account>`; `changed`, `false` when there was no such Secret, which is no fault, so it can run again; `pending`, `true` when the delete is staged for the next push (always, without `--now`), `false` when `--now` pushed it, or there was nothing to delete; and when it removed one, `"undo": null` with `irreversible`, why: `rm` cannot be undone, since putting the values back would put them on a command line.
     ///
     /// ```json
-    /// { "secret": "cloudflare/default", "changed": true, "pending": true }
+    /// { "secret": "cloudflare/default", "changed": true, "pending": true, "undo": null, "irreversible": "it removed `cloudflare/default` with its values, ..." }
     /// ```
     ///
     /// ## What it may refuse
