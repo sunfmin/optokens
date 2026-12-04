@@ -1,6 +1,6 @@
 # A Secret's Meta and Sites are set by `annotate`, not `put`
 
-agent-help at 270dd42 (agent-cli#46, its decision record 19) refuses a command with more than 9 options of its own, in `agent_help::check`: "a new job is a new command, not a flag". `put` had 11. Decided by the optokens#119 worker for Felix; an independent review chose the same.
+agent-help at 270dd42 (its decision record 19) refuses a command with more than 9 options of its own, in `agent_help::check`: "a new job is a new command, not a flag". `put` had 11. Decided by a factorium worker for Felix, 2026-12-04, moving the agent-cli pin to 270dd42; an independent review chose the same.
 
 ## Decision
 
