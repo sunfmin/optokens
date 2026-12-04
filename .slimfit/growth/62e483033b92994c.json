@@ -1,0 +1,10 @@
+{
+  "tree": "81071a8362542027d38620367188cd2a75e05b52+3a6cd63b1ce1251c",
+  "lines": 53,
+  "serves": "optokens#119",
+  "considered": "Folding put's flags (--show into --fields, --field-from-stdin into --field-from-pipe) to stay one command, and filtering the fault as a departure; reused put's merge, parsed() and not_found(), and moved put's write tail into written() shared by both",
+  "reviewer": "codex:01a23f52-2deb-79b1-8540-af8eee04f106:default",
+  "author": "claude-code:c24a9d90-6338-5beb-b7f9-a26ab21d2bc4:opus",
+  "cut": "In src/secret.rs derive Default for Put, then in src/commands.rs use struct update syntax so put and annotate supply only the fields they change. Reuse parsed for Name::new in annotate to keep collecting all input faults without a separate error adapter.",
+  "answer": "Made both: Put was already Default, so put and annotate now use ..Put::default(); annotate's name goes through parsed(). What is left is annotate's arguments and its help (the manual), the command agent-help's 9-option bound asks for."
+}

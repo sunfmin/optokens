@@ -148,10 +148,9 @@ fn put_secret(
     let mut put = Put {
         kind: args.kind,
         description: args.description,
-        meta: None,
-        sites: None,
         fields,
         value: single.then(String::new),
+        ..Put::default()
     };
     // A Field typed into a visible input is no secret; any other is.
     put.fields.extend(asked.iter().map(|l| {
@@ -249,9 +248,7 @@ pub fn annotate(env: &Env, args: AnnotateArgs) -> Answer {
 
 fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
     let mut faults = Vec::new();
-    let name = Name::new(&args.service, &args.account)
-        .map_err(|r| faults.push(r))
-        .ok();
+    let name = parsed(Some(Name::new(&args.service, &args.account)), &mut faults);
     let meta = parsed(args.meta.as_deref().map(secret::parse_meta), &mut faults);
     let sites = parsed(args.sites.as_deref().map(secret::parse_sites), &mut faults);
     let (Some(name), true) = (name, faults.is_empty()) else {
@@ -261,12 +258,9 @@ fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
     let found = store.held(&name).map_err(|r| vec![r])?;
     let found = found.ok_or_else(|| vec![not_found(&name)])?;
     let put = Put {
-        kind: None,
-        description: None,
         meta,
         sites,
-        fields: Vec::new(),
-        value: None,
+        ..Put::default()
     };
     let merged = secret::merge(&name, Some(&found.secret), &put)?;
     let (changed, pending) = written(&mut store, Some(&found), &name, &merged)?;
