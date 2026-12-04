@@ -185,7 +185,7 @@ impl Name {
     }
 
     /// `--account <account>` as a command line needs it: empty for the default.
-    fn flag(&self) -> String {
+    pub fn flag(&self) -> String {
         if self.account == DEFAULT_ACCOUNT {
             String::new()
         } else {
@@ -330,6 +330,9 @@ pub fn readable(name: &Name, secret: &Secret, host: Option<&str>) -> Result<(), 
 
 /// `--meta`: one JSON object, else refused.
 pub fn parse_meta(raw: &str) -> Result<Meta, Refusal> {
+    if raw.is_empty() {
+        return Ok(Meta::new());
+    }
     match serde_json::from_str(raw) {
         Ok(Value::Object(meta)) => Ok(meta),
         read => Err(Refusal::of(
@@ -579,10 +582,11 @@ pub fn merge(name: &Name, existing: Option<&Secret>, put: &Put) -> Result<Secret
             Some(given) => Some(given.clone()).filter(|d| !d.is_empty()),
             None => existing.and_then(|e| e.description.clone()),
         },
-        meta: put
-            .meta
-            .clone()
-            .or_else(|| existing.and_then(|e| e.meta.clone())),
+        // An empty one, `""` or `{}`, clears it.
+        meta: match &put.meta {
+            Some(given) => Some(given.clone()).filter(|m| !m.is_empty()),
+            None => existing.and_then(|e| e.meta.clone()),
+        },
         sites: match &put.sites {
             Some(given) => given.clone(),
             None => existing.map(|e| e.sites.clone()).unwrap_or_default(),
@@ -719,7 +723,7 @@ pub fn single_quoted(value: &str) -> String {
 
 /// `word` as one word of a POSIX shell command line: as is when nothing in
 /// it is special to the shell.
-fn shell_word(word: &str) -> String {
+pub fn shell_word(word: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "/._-+:=@%,".contains(c);
     if !word.is_empty() && word.chars().all(plain) {
         word.to_string()
@@ -846,7 +850,8 @@ mod tests {
             parse_meta(r#"{"account_id":"a"}"#).ok(),
             meta(json!({ "account_id": "a" }))
         );
-        for bad in ["", "x", "[1]", "null", "1", "{"] {
+        assert_eq!(parse_meta("").ok(), Some(Meta::new()), "`\"\"` clears it");
+        for bad in ["x", "[1]", "null", "1", "{"] {
             let refused = parse_meta(bad).unwrap_err();
             assert_eq!(refused.kind, Some("bad_meta"), "{bad}");
             assert!(
@@ -881,6 +886,13 @@ mod tests {
             merge(&name(), Some(&stored), &replaced).unwrap().meta,
             meta(json!({ "b": 2 }))
         );
+        for empty in ["", "{}"] {
+            let cleared = Put {
+                meta: parse_meta(empty).ok(),
+                ..Put::default()
+            };
+            assert_eq!(merge(&name(), Some(&stored), &cleared).unwrap().meta, None);
+        }
     }
 
     #[test]

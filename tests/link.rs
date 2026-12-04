@@ -117,7 +117,7 @@ fn fields_over_plain_http_store_once_and_a_second_post_is_gone() {
     assert_eq!(put.code, 0, "{}{}", put.stdout, put.stderr);
     assert_eq!(
         put.json(),
-        json!({ "secret": "db/default", "changed": true, "pending": false, "kind": "static", "fields": ["Host", "Password", "User"] })
+        json!({ "secret": "db/default", "changed": true, "pending": false, "kind": "static", "fields": ["Host", "Password", "User"], "undo": ["optokens rm db --now"] })
     );
     assert!(
         !put.stdout.contains(MARKER) && !put.stderr.contains(MARKER),
@@ -180,7 +180,7 @@ fn a_bare_put_over_https_stores_one_value() {
     assert_eq!(put.code, 0, "{}", put.stderr);
     assert_eq!(
         put.json(),
-        json!({ "secret": "cloudflare/default", "changed": true, "pending": true, "kind": "static", "fields": null })
+        json!({ "secret": "cloudflare/default", "changed": true, "pending": true, "kind": "static", "fields": null, "undo": ["optokens rm cloudflare"] })
     );
     // Staged, as every write: this host reads it at once, the vault at the push.
     assert_eq!(get(&host, &["get", "cloudflare"]).stdout, "cf+token");

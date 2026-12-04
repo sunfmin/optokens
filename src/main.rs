@@ -19,6 +19,7 @@ mod serve;
 mod standin;
 mod store;
 mod tailscale;
+mod undo;
 
 // build.rs runs it to stamp the version; compiled here too, for its tests.
 #[cfg_attr(not(test), allow(dead_code))]
