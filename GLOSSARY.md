@@ -17,7 +17,7 @@ An agent-written note of what a Secret is for, set when it is first `put` and sh
 _Avoid_: comment, label.
 
 **Meta**:
-Structured data about a Secret for a program to read (a Cloudflare `account_id`, an API's endpoint), one JSON object, set by `put --meta` and shown by `list` and `get --json`. Distinct from the Description, prose for a later agent.
+Structured data about a Secret for a program to read (a Cloudflare `account_id`, an API's endpoint), one JSON object, set by `annotate --meta` and shown by `list` and `get --json`. Distinct from the Description, prose for a later agent.
 _Avoid_: metadata (optokens' own fields of an item: its kind, shape, name), notes.
 
 **Site**:
@@ -25,7 +25,7 @@ Where a host is, as a person declares it with `optokens site` (`jp`, `cn`): a sh
 _Avoid_: region, location, zone.
 
 **Sites**:
-The Sites a Secret may be read on, set by `put --sites`: `get` and `env` refuse it (`wrong_site`) on a host in none of them, a host with no Site among those. A Secret with no Sites is read anywhere. Part of optokens' metadata of the item, not its Meta.
+The Sites a Secret may be read on, set by `annotate --sites`: `get` and `env` refuse it (`wrong_site`) on a host in none of them, a host with no Site among those. A Secret with no Sites is read anywhere. Part of optokens' metadata of the item, not its Meta.
 _Avoid_: allowlist, restriction.
 
 **Service**:

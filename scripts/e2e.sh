@@ -101,8 +101,8 @@ rm -f "$XDG_CONFIG_HOME/put.done"
 argv_watch >"$XDG_CONFIG_HOME/argv" &
 watcher=$!
 
-say "openssl rand -hex 16 | optokens put $service --description 'optokens e2e' --meta '{ \"e2e\": 1 }' --set A=1 --field-from-stdin TOKEN"
-out=$(printf '%s' "$value" | "$bin" put --now "$service" --description "optokens e2e" --meta '{ "e2e": 1 }' --set "A=1" --field-from-stdin TOKEN) ||
+say "openssl rand -hex 16 | optokens put $service --description 'optokens e2e' --set A=1 --field-from-stdin TOKEN"
+out=$(printf '%s' "$value" | "$bin" put --now "$service" --description "optokens e2e" --set "A=1" --field-from-stdin TOKEN) ||
     { rc=$?; printf '%s\n' "$out"; fail "put exited $rc"; }
 touch "$XDG_CONFIG_HOME/put.done"
 wait "$watcher"
@@ -115,6 +115,11 @@ printf 'argv check: %s ps samples during the put, %s with the put running, %s wi
 [ "$hits" = 0 ] || fail "argv check: the value was in a command line"
 ! grep -rqF -e "$value" -e "$OP_SERVICE_ACCOUNT_TOKEN" "$XDG_CONFIG_HOME/optokens" || fail "the value or the token is in the config directory in plaintext"
 echo "ok: the config directory holds neither the value nor the token in plaintext"
+
+say "optokens annotate $service --meta '{ \"e2e\": 1 }' --now"
+out=$("$bin" annotate --now "$service" --meta '{ "e2e": 1 }') || { rc=$?; printf '%s\n' "$out"; fail "annotate exited $rc"; }
+echo "$out"
+check "annotate set the Meta" '.secret == "'"$name"'" and .changed and (.pending | not)' "$out"
 
 say "op item get $title --vault $vault --format json  (values masked)"
 item=$(op item get "$title" --vault "$vault" --format json)

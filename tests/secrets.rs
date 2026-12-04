@@ -1077,9 +1077,10 @@ fn a_bad_command_line_of_get_keeps_stdout_empty() {
     assert_eq!(put.json()["error"][0]["fix"], "run `optokens --help`");
 }
 
-/// Meta is one JSON object in the section `optokens`, stored compact: `put
-/// --meta` sets it, a later `put` without it keeps it, `get --json` and
-/// `list` show it, `get` and `env` never; anything but an object is refused.
+/// Meta is one JSON object in the section `optokens`, stored compact:
+/// `annotate --meta` sets it, a later `put` keeps it, `get --json` and `list`
+/// show it, `get` and `env` never; anything but an object is refused, and
+/// `put` takes no `--meta`.
 #[test]
 fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     let host = host();
@@ -1091,13 +1092,27 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
             "cloudflare",
             "--kind",
             "profile",
-            "--meta",
-            r#"{ "account_id": "acc1", "zone": { "id": 7 } }"#,
             "--set",
             "CF_API_TOKEN=t",
         ],
     );
     assert_eq!((put.code, put.stderr.as_str()), (0, ""));
+    let annotated = run(
+        &host,
+        &[
+            "annotate",
+            "--now",
+            "cloudflare",
+            "--meta",
+            r#"{ "account_id": "acc1", "zone": { "id": 7 } }"#,
+        ],
+    );
+    assert_eq!(
+        annotated.json(),
+        json!({ "secret": "cloudflare/default", "changed": true, "pending": false }),
+        "{}",
+        annotated.stderr
+    );
     let item = &host.items()[0];
     let stored: Vec<&Value> = item["fields"]
         .as_array()
@@ -1113,7 +1128,7 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     );
     let meta = json!({ "account_id": "acc1", "zone": { "id": 7 } });
 
-    // A later put without --meta keeps it.
+    // A later put keeps it.
     assert_eq!(
         run(&host, &["put", "--now", "cloudflare", "--set", "CF_ZONE=z"]).code,
         0
@@ -1121,7 +1136,7 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     assert_eq!(
         run(&host, &["list"]).json()["secrets"][0]["meta"],
         meta,
-        "kept by a put without --meta"
+        "kept by a put"
     );
     let whole = run(&host, &["get", "cloudflare", "--json"]).json();
     assert_eq!(whole["meta"], meta);
@@ -1130,10 +1145,10 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     let env = run(&host, &["env", "cloudflare"]);
     assert_eq!(env.stdout, "export CF_API_TOKEN='t'\nexport CF_ZONE='z'\n");
 
-    // A --meta alone for a stored Secret replaces it and changes nothing else.
+    // annotate replaces it and changes nothing else.
     let alone = run(
         &host,
-        &["put", "--now", "cloudflare", "--meta", r#"{"x":1}"#],
+        &["annotate", "--now", "cloudflare", "--meta", r#"{"x":1}"#],
     );
     assert_eq!(alone.json()["changed"], true);
     assert_eq!(
@@ -1143,7 +1158,7 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     assert_eq!(
         run(
             &host,
-            &["put", "--now", "cloudflare", "--meta", r#"{"x": 1}"#]
+            &["annotate", "--now", "cloudflare", "--meta", r#"{"x": 1}"#]
         )
         .json()["changed"],
         false
@@ -1152,7 +1167,7 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
     // Anything but a JSON object is refused before the vault.
     let calls = host.calls().as_array().unwrap().len();
     for bad in ["not-json", "[1]", "\"s\"", "null", "{"] {
-        let refused = run(&host, &["put", "--now", "cloudflare", "--meta", bad]);
+        let refused = run(&host, &["annotate", "--now", "cloudflare", "--meta", bad]);
         assert_eq!(
             (refused.code, kinds(&refused.json())),
             (2, vec!["bad_meta"]),
@@ -1168,6 +1183,25 @@ fn meta_is_one_json_object_put_keeps_and_get_json_and_list_show() {
         );
     }
     assert_eq!(host.calls().as_array().unwrap().len(), calls);
+    assert_eq!(
+        run(&host, &["get", "cloudflare", "--field", "CF_ZONE"]).stdout,
+        "z",
+        "annotate kept the Fields"
+    );
+
+    // `put` takes no `--meta`; `annotate` needs `--meta` or `--sites`, and
+    // a stored Secret.
+    let on_put = run(&host, &["put", "cloudflare", "--meta", "{}"]);
+    assert_eq!(on_put.code, 2, "{}", on_put.stderr);
+    let bare = run(&host, &["annotate", "cloudflare"]);
+    assert_eq!(bare.code, 2, "{}", bare.stderr);
+    let missing = run(&host, &["annotate", "--now", "nope", "--meta", "{}"]);
+    assert_eq!(
+        (missing.code, kinds(&missing.json())),
+        (2, vec!["not_found"]),
+        "{}",
+        missing.stdout
+    );
 }
 
 /// An item written before Meta, with no `meta` field, is a Secret with no
@@ -1287,8 +1321,6 @@ fn mv_renames_a_secret_in_place_with_one_sync_and_one_write() {
             "profile",
             "--description",
             "Claude Code, Felix's ultra",
-            "--meta",
-            r#"{"plan":"ultra"}"#,
             "--set",
             "HARNESS=claude-code",
             "--field-from-stdin",
@@ -1297,6 +1329,14 @@ fn mv_renames_a_secret_in_place_with_one_sync_and_one_write() {
         "sk-oauth",
     );
     assert_eq!(put.code, 0, "{}", put.stdout);
+    let annotate = [
+        "annotate",
+        "--now",
+        "agent-account",
+        "--meta",
+        r#"{"plan":"ultra"}"#,
+    ];
+    assert_eq!(run(&host, &annotate).code, 0);
     let before = run(&host, &["get", "agent-account", "--json"]).json();
     let id = host.items()[0]["id"].clone();
     host.forget_calls();
@@ -1870,13 +1910,21 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
             "claude-ultra",
             "--kind",
             "profile",
-            "--sites",
-            "jp",
             "--set",
             "CLAUDE_CODE_OAUTH_TOKEN=tok",
         ],
     );
     assert_eq!((put.code, put.stderr.as_str()), (0, ""), "{}", put.stdout);
+    let limit = run(
+        &host,
+        &["annotate", "--now", "claude-ultra", "--sites", "jp"],
+    );
+    assert_eq!(
+        (limit.code, limit.stderr.as_str()),
+        (0, ""),
+        "{}",
+        limit.stdout
+    );
     assert_eq!(host.field_value("claude-ultra", "sites"), "jp");
     assert_eq!(
         run(&host, &["put", "--now", "open", "--set", "K=v"]).code,
@@ -1971,7 +2019,7 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
     std::fs::remove_dir(host.config().join("site")).unwrap();
 
     // `--sites ""` clears the Secret's, and it reads anywhere.
-    let cleared = run(&host, &["put", "--now", "claude-ultra", "--sites", ""]);
+    let cleared = run(&host, &["annotate", "--now", "claude-ultra", "--sites", ""]);
     assert_eq!(cleared.json()["changed"], true, "{}", cleared.stdout);
     assert_eq!(run(&host, &get).stdout, "tok");
     assert_eq!(
@@ -1983,10 +2031,7 @@ fn a_secret_with_sites_is_read_only_on_a_host_in_one_of_them() {
 #[test]
 fn a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_sites() {
     let host = host();
-    for bad in [
-        &["site", "Japan"][..],
-        &["put", "x", "--sites", "jp,", "--set", "K=v"],
-    ] {
+    for bad in [&["site", "Japan"][..], &["annotate", "x", "--sites", "jp,"]] {
         let ran = run(&host, bad);
         assert_eq!(
             (ran.code, kinds(&ran.json())),
@@ -1995,12 +2040,9 @@ fn a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_s
         );
     }
     assert!(host.calls().is_null(), "refused before the vault");
+    assert_eq!(run(&host, &["put", "--now", "x", "--set", "K=v"]).code, 0);
     assert_eq!(
-        run(
-            &host,
-            &["put", "--now", "x", "--sites", "jp", "--set", "K=v"]
-        )
-        .code,
+        run(&host, &["annotate", "--now", "x", "--sites", "jp"]).code,
         0
     );
     assert_eq!(run(&host, &["put", "--now", "y", "--set", "K=w"]).code, 0);

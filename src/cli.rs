@@ -154,7 +154,7 @@ enum Cmd {
     /// - `{const:TOKEN_ENV}`, when set, wins over the token file it writes: unset it for later commands to use the file.
     #[command(next_help_heading = "Run first, on a new host", verbatim_doc_comment)]
     Init(init::InitArgs),
-    /// Declares this host's Site, a short slug such as `jp` or `cn` for where the host is; `--clear` puts it in no Site. A Secret with Sites (`put --sites`) is read by `get` and `env` only on a host in one of them.
+    /// Declares this host's Site, a short slug such as `jp` or `cn` for where the host is; `--clear` puts it in no Site. A Secret with Sites (`annotate --sites`) is read by `get` and `env` only on a host in one of them.
     ///
     /// ## When to run it
     ///
@@ -206,7 +206,7 @@ enum Cmd {
     ///
     /// ## What it reads and writes
     ///
-    /// It reads the Secret from the Copy, its staged changes made, merges into it what this `put` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first, so it never writes over a stale item, and pushes before it answers, every change staged before it among them: for a change another host needs right away. When that Sync cannot reach 1Password, it reads the Secret from the Copy as held instead, and the change stays staged. A Field not named is kept. `--set "NAME=value"` sets a Field that is not secret, split on the first `=`, stored as plain text; repeat it. `--field-from-stdin <Label>` sets one Field to all of stdin, one trailing newline dropped, stored concealed: for a secret a command makes and pipes in, such as `openssl rand -base64 32 | optokens put deploy-db --set "Username=svc" --field-from-stdin Password`. `--field-from-pipe <Label>=<(command)` sets a Field to all the command prints, one trailing newline dropped, stored concealed; repeat it to store several generated secrets in one `put`, such as `optokens put deploy-db --set "Username=svc" --field-from-pipe Password=<(openssl rand -base64 32) --field-from-pipe SigningKey=<(openssl rand -hex 32)`. The shell (bash, zsh) runs each command and puts only its pipe's path, `/dev/fd/N`, on the command line; `put` reads each pipe to its end and refuses any path that is not a pipe, a file among them. On Windows, PowerShell has no `<(command)`: the path must be a named pipe, `\\.\pipe\<name>`, or use one `put --field-from-stdin` per value. `--description` replaces the description, the item's notes (`--description ""` clears it); alone, for a stored Secret, it changes nothing else. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read (a Cloudflare `account_id`), one JSON object; a `put` without it keeps the stored one, and alone, for a stored Secret, it changes nothing else. Anything but one JSON object is refused (`bad_meta`). `--sites jp,cn` replaces the Sites the Secret may be read on (`optokens site --help`): `get` and `env` refuse it, `wrong_site`, on a host in none of them; `--sites ""` clears them, so it is read anywhere, as a Secret is without them; a `put` without it keeps the stored ones, and alone, for a stored Secret, it changes nothing else. A new Secret is `static` unless `--kind profile`. A Profile's labels are environment variables' names, for `env`. How a Secret is laid out in the vault: [Secrets in the vault](help:secrets).
+    /// It reads the Secret from the Copy, its staged changes made, merges into it what this `put` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first, so it never writes over a stale item, and pushes before it answers, every change staged before it among them: for a change another host needs right away. When that Sync cannot reach 1Password, it reads the Secret from the Copy as held instead, and the change stays staged. A Field not named is kept. `--set "NAME=value"` sets a Field that is not secret, split on the first `=`, stored as plain text; repeat it. `--field-from-stdin <Label>` sets one Field to all of stdin, one trailing newline dropped, stored concealed: for a secret a command makes and pipes in, such as `openssl rand -base64 32 | optokens put deploy-db --set "Username=svc" --field-from-stdin Password`. `--field-from-pipe <Label>=<(command)` sets a Field to all the command prints, one trailing newline dropped, stored concealed; repeat it to store several generated secrets in one `put`, such as `optokens put deploy-db --set "Username=svc" --field-from-pipe Password=<(openssl rand -base64 32) --field-from-pipe SigningKey=<(openssl rand -hex 32)`. The shell (bash, zsh) runs each command and puts only its pipe's path, `/dev/fd/N`, on the command line; `put` reads each pipe to its end and refuses any path that is not a pipe, a file among them. On Windows, PowerShell has no `<(command)`: the path must be a named pipe, `\\.\pipe\<name>`, or use one `put --field-from-stdin` per value. `--description` replaces the description, the item's notes (`--description ""` clears it); alone, for a stored Secret, it changes nothing else. `put` keeps the Secret's Meta and Sites: `optokens annotate` sets them. A new Secret is `static` unless `--kind profile`. A Profile's labels are environment variables' names, for `env`. How a Secret is laid out in the vault: [Secrets in the vault](help:secrets).
     ///
     /// ## The one-time link
     ///
@@ -234,7 +234,7 @@ enum Cmd {
     ///
     /// ## What it may refuse
     ///
-    /// Every fault it finds, before it serves a link or writes anything: `bad_name`, `bad_set`, `bad_meta`, `bad_site`, `bad_show`, `duplicate_label`, `not_env_name`, `kind_change`, `shape_change`, `stdin_terminal`, `stdin_empty`, `stdin_not_text`, `not_a_pipe`, `pipe_empty`, `pipe_not_text`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`); then `link_expired`, when no one submitted the link in time. Each is in [Secrets in the vault](help:secrets), with its fix. Without a tailnet to serve the link on, `tailscale_missing` or `no_tailnet_address`, as `optokens doctor --help` lists them, and a fault naming a tailnet address that is on no interface of this host.
+    /// Every fault it finds, before it serves a link or writes anything: `bad_name`, `bad_set`, `bad_show`, `duplicate_label`, `not_env_name`, `kind_change`, `shape_change`, `stdin_terminal`, `stdin_empty`, `stdin_not_text`, `not_a_pipe`, `pipe_empty`, `pipe_not_text`, the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`); then `link_expired`, when no one submitted the link in time. Each is in [Secrets in the vault](help:secrets), with its fix. Without a tailnet to serve the link on, `tailscale_missing` or `no_tailnet_address`, as `optokens doctor --help` lists them, and a fault naming a tailnet address that is on no interface of this host.
     ///
     /// ## What trips you up
     ///
@@ -245,6 +245,31 @@ enum Cmd {
     /// - `put` never drops a Field, nor changes a kind, nor turns a single value into Fields or back: `rm`, then `put` the Secret again.
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
     Put(commands::PutArgs),
+    /// Replaces a stored Secret's Meta or Sites, and nothing else: what is known about the Secret, not its Fields.
+    ///
+    /// ## When to run it
+    ///
+    /// After `optokens put` stored the Secret: when a program needs data about it (a Cloudflare `account_id`), or it may be read only on some hosts. For a new Secret with Sites, run it before the `push` that sends the Secret, so no host reads it without them.
+    ///
+    /// ## What it reads and writes
+    ///
+    /// It reads the Secret from the Copy, its staged changes made, replaces what this `annotate` names, and stages it as one item, only when that changes it, with no network: a push sends it (`optokens --help`). With `--now` it syncs the Copy first and pushes before it answers, as `put --now` does. `--meta '<json>'` replaces the Secret's Meta, structured data about it for a program to read, one JSON object; anything else is refused (`bad_meta`). `--sites jp,cn` replaces the Sites the Secret may be read on (`optokens site --help`): `get` and `env` refuse it, `wrong_site`, on a host in none of them; `--sites ""` clears them, so it is read anywhere, as a Secret is without them. Give one or both; what it does not name is kept, its Fields, kind and description among them.
+    ///
+    /// ## What it answers
+    ///
+    /// - `secret`: `<service>/<account>`.
+    /// - `changed`: whether it wrote; `false` when the Secret already held what it was given.
+    /// - `pending`: `true` when the change is staged on this host for the next push (always, without `--now`); `false` when `--now` pushed it, or nothing was written.
+    ///
+    /// ```json
+    /// { "secret": "cloudflare/default", "changed": true, "pending": true }
+    /// ```
+    ///
+    /// ## What it may refuse
+    ///
+    /// Every fault it finds, before it writes anything: `bad_name`, `bad_meta`, `bad_site`, then `not_found` (`put` the Secret first), the service account's faults ([the token and the vault](help:account)), and the vault's (`not_optokens`, `ambiguous`, `vault_failed`). Each is in [Secrets in the vault](help:secrets), with its fix.
+    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
+    Annotate(commands::AnnotateArgs),
     /// Prints a Secret's value alone, with no newline, for `$(optokens get ...)`; or with `--json` the whole Secret.
     ///
     /// ## When to run it
@@ -664,6 +689,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = std::ffi::OsString>) -> Answer 
                 bytes
             })
         }
+        Cmd::Annotate(args) => commands::annotate(&env, args),
         Cmd::Get {
             service,
             account,
