@@ -159,6 +159,8 @@ mod tests {
             panic!("{undo:?}")
         };
         assert!(!why.contains("v4lue") && !why.contains("n3w"), "{why}");
+        // The Fields changed, not only the layout: the reason says so.
+        assert!(why.contains("changed the Fields of `db/default`"), "{why}");
     }
 
     #[test]

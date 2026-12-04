@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 3758,
-      "test_lines": 5710,
-      "tests": 133,
+      "prod_lines": 3881,
+      "test_lines": 5992,
+      "tests": 142,
       "failures": 0,
       "test_seconds": 0.007,
-      "covered_lines": 2531,
+      "covered_lines": 2630,
       "uncovered_lines": 0
     }
   },
@@ -20,12 +20,6 @@
     }
   ],
   "kept": [
-    {
-      "suite": "rust",
-      "test": "optokens::secrets::put_and_rm_wait_on_this_host_while_1password_cannot_be_reached",
-      "hash": "ab23adbc10bfb0ba",
-      "reason": "No assertion maps onto put_list_get_env_rm_a_profile: that test checks a profile's put/get/env/rm round trip against a reachable vault; this one checks pending writes kept on this host while every Core method is rate-limited, list's pending marks, and the push keeping another host's Field. Folding the failing-vault setup into the round trip would change what it checks."
-    },
     {
       "suite": "rust",
       "test": "optokens::secrets::a_waiting_write_is_pushed_by_the_next_put",
@@ -259,7 +253,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 31,
-      "test_seconds": 8.129
+      "test_seconds": 10.254
     }
   }
 }
