@@ -1,0 +1,16 @@
+{
+  "tree": "419b71f4cd49f4d99f377089869e5303118bee38+d1fba762150c532c",
+  "picker": "codex:01a23f59-890f-7123-8ff2-dd4a8bfda42c:default",
+  "author": "claude-code:a34eb0ec-284a-5702-9710-2c292c9dc11e:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/commands.rs:150:9: delete field description from struct Put expression in put_secret",
+        "why": "The rename test takes its before snapshot after the write, so its preservation check can pass even if put silently drops the supplied description.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 68
+}
