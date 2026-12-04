@@ -9,8 +9,9 @@ use serde_json::{Value, json};
 /// How a write that changed something is taken back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Undo {
-    /// These command lines, in order, each a write of optokens.
-    Lines(Vec<String>),
+    /// This command line, a write of optokens: each write changes what one
+    /// command sets, so one line puts it back.
+    Line(String),
     /// It cannot be: why.
     Irreversible(String),
 }
@@ -20,7 +21,7 @@ impl Undo {
     /// write that changed something: as is for one that did not (`None`).
     pub fn answered(undo: Option<Undo>, mut answer: Value) -> Value {
         match undo {
-            Some(Undo::Lines(lines)) => answer["undo"] = json!(lines),
+            Some(Undo::Line(line)) => answer["undo"] = json!([line]),
             Some(Undo::Irreversible(why)) => {
                 answer["undo"] = Value::Null;
                 answer["irreversible"] = json!(why);
@@ -41,17 +42,17 @@ fn now(now: bool) -> &'static str {
 pub fn write(name: &Name, before: Option<&Secret>, after: &Secret, push: bool) -> Undo {
     let target = format!("{}{}", secret::shell_word(name.service()), name.flag());
     let Some(before) = before else {
-        return Undo::Lines(vec![format!("optokens rm {target}{}", now(push))]);
+        return Undo::Line(format!("optokens rm {target}{}", now(push)));
     };
     if before.values != after.values || before.kind != after.kind {
         return Undo::Irreversible(format!(
             "it changed the Fields of `{name}`, and putting them back would put a secret value on a command line, or drop a Field, which no command does: `optokens rm` it and `put` it again to start over"
         ));
     }
-    let mut lines = Vec::new();
+    // `put` sets the description, `annotate` the Meta and Sites: never both.
     if before.description != after.description {
         let description = before.description.as_deref().unwrap_or_default();
-        lines.push(format!(
+        return Undo::Line(format!(
             "optokens put {target} --description {}{}",
             secret::single_quoted(description),
             now(push)
@@ -70,31 +71,26 @@ pub fn write(name: &Name, before: Option<&Secret>, after: &Secret, push: bool) -
         let sites = before.sites.stored().unwrap_or_default();
         annotate += &format!(" --sites {}", secret::single_quoted(&sites));
     }
-    if !annotate.is_empty() {
-        lines.push(format!("optokens annotate {target}{annotate}{}", now(push)));
-    }
-    if lines.is_empty() {
+    if annotate.is_empty() {
         return Undo::Irreversible(format!(
             "it rewrote the item of `{name}`, which an earlier optokens wrote, in this optokens' layout, and no command writes the old layout"
         ));
     }
-    Undo::Lines(lines)
+    Undo::Line(format!("optokens annotate {target}{annotate}{}", now(push)))
 }
 
 /// The undo of `mv from to`: the reverse `mv`.
 pub fn mv(from: &Name, to: &Name, push: bool) -> Undo {
     let mut line = format!(
-        "optokens mv {} {}",
+        "optokens mv {} {}{}",
         secret::shell_word(to.service()),
-        secret::shell_word(from.service())
+        secret::shell_word(from.service()),
+        to.flag()
     );
-    if to.account() != secret::DEFAULT_ACCOUNT {
-        line += &format!(" --account {}", secret::shell_word(to.account()));
-    }
     if from.account() != to.account() {
         line += &format!(" --to-account {}", secret::shell_word(from.account()));
     }
-    Undo::Lines(vec![line + now(push)])
+    Undo::Line(line + now(push))
 }
 
 /// The undo of an `rm` that removed `name`.
@@ -107,9 +103,9 @@ pub fn rm_removed(name: &Name) -> Undo {
 /// The undo of `site` that changed the site file, which held `before`.
 pub fn site(before: Option<&str>) -> Undo {
     match before {
-        None => Undo::Lines(vec!["optokens site --clear".into()]),
+        None => Undo::Line("optokens site --clear".into()),
         Some(site) if secret::parse_site(site, "the Site").is_ok() => {
-            Undo::Lines(vec![format!("optokens site {site}")])
+            Undo::Line(format!("optokens site {site}"))
         }
         Some(other) => Undo::Irreversible(format!(
             "the site file held {}, which is no Site, and `optokens site` writes only a Site",
@@ -149,7 +145,7 @@ mod tests {
         let after = secret(None, "", "");
         assert_eq!(
             write(&name("db", "ci"), None, &after, true),
-            Undo::Lines(vec!["optokens rm db --account ci --now".into()])
+            Undo::Line("optokens rm db --account ci --now".into())
         );
     }
 
@@ -166,22 +162,16 @@ mod tests {
     }
 
     #[test]
-    fn description_meta_and_sites_are_put_back() {
-        let before = secret(Some("it's old"), r#"{"a":1}"#, "");
+    fn meta_and_sites_are_put_back() {
+        let before = secret(None, r#"{"a":1}"#, "");
         let after = secret(None, "", "jp,cn");
         assert_eq!(
             write(&name("db", "default"), Some(&before), &after, false),
-            Undo::Lines(vec![
-                r#"optokens put db --description 'it'\''s old'"#.into(),
-                r#"optokens annotate db --meta '{"a":1}' --sites ''"#.into(),
-            ])
+            Undo::Line(r#"optokens annotate db --meta '{"a":1}' --sites ''"#.into())
         );
         assert_eq!(
             write(&name("db", "default"), Some(&after), &before, false),
-            Undo::Lines(vec![
-                "optokens put db --description ''".into(),
-                "optokens annotate db --meta '' --sites 'cn,jp'".into(),
-            ])
+            Undo::Line("optokens annotate db --meta '' --sites 'cn,jp'".into())
         );
     }
 
@@ -198,28 +188,22 @@ mod tests {
     fn mv_moves_back() {
         assert_eq!(
             mv(&name("a", "x"), &name("b", "y"), false),
-            Undo::Lines(vec!["optokens mv b a --account y --to-account x".into()])
+            Undo::Line("optokens mv b a --account y --to-account x".into())
         );
         assert_eq!(
             mv(&name("a", "default"), &name("b", "default"), true),
-            Undo::Lines(vec!["optokens mv b a --now".into()])
+            Undo::Line("optokens mv b a --now".into())
         );
         assert_eq!(
             mv(&name("a", "x"), &name("b", "default"), false),
-            Undo::Lines(vec!["optokens mv b a --to-account x".into()])
+            Undo::Line("optokens mv b a --to-account x".into())
         );
     }
 
     #[test]
     fn site_puts_the_old_one_back() {
-        assert_eq!(
-            site(None),
-            Undo::Lines(vec!["optokens site --clear".into()])
-        );
-        assert_eq!(
-            site(Some("jp")),
-            Undo::Lines(vec!["optokens site jp".into()])
-        );
+        assert_eq!(site(None), Undo::Line("optokens site --clear".into()));
+        assert_eq!(site(Some("jp")), Undo::Line("optokens site jp".into()));
         assert!(matches!(site(Some("J P")), Undo::Irreversible(_)));
     }
 
