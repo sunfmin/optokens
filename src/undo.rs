@@ -16,22 +16,16 @@ pub enum Undo {
 }
 
 impl Undo {
-    /// The fields the write's answer carries: `undo`, and `irreversible`
-    /// when `undo` is `null`.
-    pub fn fields(&self) -> Value {
-        match self {
-            Undo::Lines(lines) => json!({ "undo": lines }),
-            Undo::Irreversible(why) => json!({ "undo": null, "irreversible": why }),
-        }
-    }
-
-    /// `answer` with these fields when the write `changed` something, as is
-    /// when it did not.
+    /// `answer` with `undo`, and `irreversible` when it is `null`, for a
+    /// write that changed something: as is for one that did not (`None`).
     pub fn answered(undo: Option<Undo>, mut answer: Value) -> Value {
-        if let (Some(undo), Value::Object(map)) = (undo, &mut answer)
-            && let Value::Object(fields) = undo.fields()
-        {
-            map.extend(fields);
+        match undo {
+            Some(Undo::Lines(lines)) => answer["undo"] = json!(lines),
+            Some(Undo::Irreversible(why)) => {
+                answer["undo"] = Value::Null;
+                answer["irreversible"] = json!(why);
+            }
+            None => {}
         }
         answer
     }
@@ -42,27 +36,18 @@ fn now(now: bool) -> &'static str {
     if now { " --now" } else { "" }
 }
 
-fn rm(name: &Name, push: bool) -> String {
-    format!(
-        "optokens rm {}{}{}",
-        secret::shell_word(name.service()),
-        name.flag(),
-        now(push)
-    )
-}
-
 /// The undo of a `put` or `annotate` that wrote `after` over `before`, the
 /// Secret `name` as held (`None`: there was none).
 pub fn write(name: &Name, before: Option<&Secret>, after: &Secret, push: bool) -> Undo {
+    let target = format!("{}{}", secret::shell_word(name.service()), name.flag());
     let Some(before) = before else {
-        return Undo::Lines(vec![rm(name, push)]);
+        return Undo::Lines(vec![format!("optokens rm {target}{}", now(push))]);
     };
     if before.values != after.values || before.kind != after.kind {
         return Undo::Irreversible(format!(
             "it changed the Fields of `{name}`, and putting them back would put a secret value on a command line, or drop a Field, which no command does: `optokens rm` it and `put` it again to start over"
         ));
     }
-    let target = format!("{}{}", secret::shell_word(name.service()), name.flag());
     let mut lines = Vec::new();
     if before.description != after.description {
         let description = before.description.as_deref().unwrap_or_default();
