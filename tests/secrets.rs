@@ -1557,11 +1557,25 @@ fn a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it() {
     let mut state = host.state();
     state["core"]["fail"] = Value::Null;
     host.set_state(&state);
-    // A write that waits is due again after opcore's first backoff (1s after
-    // its failed push); a Sync before then leaves it waiting.
-    std::thread::sleep(std::time::Duration::from_secs(1));
-    let list = run(&host, &["list", "--fresh"]);
-    assert_eq!(list.code, 0, "{}", list.stderr);
+    // A write that waits is due again after opcore's backoff, which doubles
+    // with each failed push (1s, 2s, 4s…): how many the commands above made
+    // depends on how fast this host ran them. A Sync before then leaves it
+    // waiting, so Sync until nothing waits.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    loop {
+        let list = run(&host, &["list", "--fresh"]);
+        assert_eq!(list.code, 0, "{}", list.stderr);
+        let status = run(&host, &["status"]);
+        if status.json()["pending"] == json!([]) {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "still waiting: {}",
+            status.stdout
+        );
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
     let fresh = run(&host, &["get", "db", "--field", "A", "--fresh"]);
     assert_eq!(fresh.stdout, "SECRET-TWO", "pushed: {}", fresh.stderr);
     assert_eq!(
