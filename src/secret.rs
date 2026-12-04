@@ -53,7 +53,7 @@ pub enum Fault {
     NotOptokens,
     /// Two items in the vault are the same Secret. Fix: delete one of them in 1Password.
     Ambiguous,
-    /// A Site, given to `optokens site` or in `put --sites`, or held in the site file, is not a slug: 1 to 16 lowercase ASCII letters, digits and `-`. Fix: name it as a short slug, such as `jp`; `--sites ""` clears a Secret's Sites, `optokens site --clear` this host's.
+    /// A Site, given to `optokens site` or in `annotate --sites`, or held in the site file, is not a slug: 1 to 16 lowercase ASCII letters, digits and `-`. Fix: name it as a short slug, such as `jp`; `--sites ""` clears a Secret's Sites, `optokens site --clear` this host's.
     BadSite,
     /// `get` or `env` of a Secret with Sites on a host in none of them, or in no Site at all: the Secret is read only on its Sites, and a host with no Site is in none. Fix: if this host is in one of the Secret's Sites, declare it, `optokens site <site>`; otherwise read the Secret on a host that is.
     WrongSite,
@@ -296,7 +296,7 @@ impl Sites {
     }
 }
 
-/// `put --sites`: comma-separated Sites, `""` to clear them.
+/// `annotate --sites`: comma-separated Sites, `""` to clear them.
 pub fn parse_sites(raw: &str) -> Result<Sites, Refusal> {
     Sites::parse(raw).ok_or_else(|| {
         bad_site(format!(

@@ -1,6 +1,6 @@
-//! `put`, `get`, `env`, `list`, `mv`, `rm`, `push` and `status`: each reads
+//! `put`, `annotate`, `get`, `env`, `list`, `mv`, `rm`, `push` and `status`: each reads
 //! what it needs, lets `secret` decide, and reaches the vault through
-//! `store`. `put`, `mv` and `rm` stage their change on this host; `push`, or
+//! `store`. `put`, `annotate`, `mv` and `rm` stage their change on this host; `push`, or
 //! a write's `--now`, sends what is staged (ADR 0021).
 
 use crate::account::{self, Env};
@@ -11,7 +11,7 @@ use crate::pipe;
 use crate::refusal::Refusal;
 use crate::secret::{self, Field, Kind, Name, Put, Visibility};
 use crate::serve::Endpoint;
-use crate::store::{Store, Writes};
+use crate::store::{Found, Store, Writes};
 use serde_json::{Value, json};
 
 // `put`'s command line; its help is the manual's.
@@ -29,12 +29,6 @@ pub struct PutArgs {
     /// What the Secret is for, for a later agent that reads `list`.
     #[arg(long, verbatim_doc_comment)]
     description: Option<String>,
-    /// Structured data about the Secret for a program to read, one JSON object such as `{"account_id":"..."}`: it replaces the stored Meta.
-    #[arg(long, value_name = "JSON", verbatim_doc_comment)]
-    meta: Option<String>,
-    /// The Sites the Secret may be read on, comma-separated slugs such as `jp`: it replaces the stored Sites; `""` clears them, so it is read anywhere.
-    #[arg(long, value_name = "Site,...", verbatim_doc_comment)]
-    sites: Option<String>,
     /// `NAME=value`: a Field that is not secret, stored as plain text; repeat it for several.
     #[arg(long, value_name = "NAME=value", verbatim_doc_comment)]
     set: Vec<String>,
@@ -91,8 +85,6 @@ fn put_secret(
             Err(refusal) => faults.push(refusal),
         }
     }
-    let meta = parsed(args.meta.as_deref().map(secret::parse_meta), &mut faults);
-    let sites = parsed(args.sites.as_deref().map(secret::parse_sites), &mut faults);
     let asked = args.fields.as_deref().map(labels).unwrap_or_default();
     let shown = args.show.as_deref().map(labels).unwrap_or_default();
     let unasked: Vec<&String> = shown.iter().filter(|l| !asked.contains(l)).collect();
@@ -126,9 +118,8 @@ fn put_secret(
         }
     }
     // A bare `put` names no Field: its one value is entered on the link,
-    // unless it is a `--description`, `--meta` or `--sites` alone for a
-    // stored Secret.
-    let annotated = args.description.is_some() || args.meta.is_some() || args.sites.is_some();
+    // unless it is a `--description` alone for a stored Secret.
+    let annotated = args.description.is_some();
     let bare = args.set.is_empty()
         && args.field_from_stdin.is_none()
         && args.field_from_pipe.is_empty()
@@ -157,8 +148,8 @@ fn put_secret(
     let mut put = Put {
         kind: args.kind,
         description: args.description,
-        meta,
-        sites,
+        meta: None,
+        sites: None,
         fields,
         value: single.then(String::new),
     };
@@ -192,22 +183,97 @@ fn put_secret(
             }
         }
     }
-    // An item an earlier optokens wrote is rewritten in this layout, in place.
-    let stale = found.as_ref().is_some_and(|f| !f.current);
-    let changed = existing != Some(&merged) || stale;
-    let mut pending = false;
-    if changed {
-        pending = store
-            .write(found.as_ref(), &name, &merged)
-            .map_err(|r| vec![r])?
-            .waits();
-    }
+    let (changed, pending) = written(&mut store, found.as_ref(), &name, &merged)?;
     Ok(json!({
         "secret": name.to_string(),
         "changed": changed,
         "pending": pending,
         "kind": merged.kind.name(),
         "fields": merged.labels(),
+    }))
+}
+
+/// Writes `merged` over `found`, the Secret `name` as held, when that
+/// changes it: whether it changed, and whether the write waits for a push.
+/// An item an earlier optokens wrote is rewritten in this layout, in place.
+fn written(
+    store: &mut Store,
+    found: Option<&Found>,
+    name: &Name,
+    merged: &secret::Secret,
+) -> Result<(bool, bool), Vec<Refusal>> {
+    let stale = found.is_some_and(|f| !f.current);
+    let changed = found.map(|f| &f.secret) != Some(merged) || stale;
+    let mut pending = false;
+    if changed {
+        pending = store
+            .write(found, name, merged)
+            .map_err(|r| vec![r])?
+            .waits();
+    }
+    Ok((changed, pending))
+}
+
+// `annotate`'s command line; its help is the manual's.
+#[derive(clap::Args)]
+pub struct AnnotateArgs {
+    /// The Secret's service.
+    #[arg(verbatim_doc_comment)]
+    service: String,
+    /// The Secret's account.
+    #[arg(long, default_value = secret::DEFAULT_ACCOUNT, verbatim_doc_comment)]
+    account: String,
+    /// Structured data about the Secret for a program to read, one JSON object such as `{"account_id":"..."}`: it replaces the stored Meta.
+    #[arg(
+        long,
+        value_name = "JSON",
+        required_unless_present = "sites",
+        verbatim_doc_comment
+    )]
+    meta: Option<String>,
+    /// The Sites the Secret may be read on, comma-separated slugs such as `jp`: it replaces the stored Sites; `""` clears them, so it is read anywhere.
+    #[arg(long, value_name = "Site,...", verbatim_doc_comment)]
+    sites: Option<String>,
+    /// Pushes to 1Password before it answers: this change, and every one staged before it.
+    #[arg(long, verbatim_doc_comment)]
+    now: bool,
+}
+
+/// Replaces a stored Secret's Meta or Sites, and nothing else.
+pub fn annotate(env: &Env, args: AnnotateArgs) -> Answer {
+    match annotated(env, args) {
+        Ok(answer) => Answer::json(&answer),
+        Err(faults) => Answer::refused(faults),
+    }
+}
+
+fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
+    let mut faults = Vec::new();
+    let name = Name::new(&args.service, &args.account)
+        .map_err(|r| faults.push(r))
+        .ok();
+    let meta = parsed(args.meta.as_deref().map(secret::parse_meta), &mut faults);
+    let sites = parsed(args.sites.as_deref().map(secret::parse_sites), &mut faults);
+    let (Some(name), true) = (name, faults.is_empty()) else {
+        return Err(faults);
+    };
+    let mut store = Store::to_write(env, args.now)?;
+    let found = store.held(&name).map_err(|r| vec![r])?;
+    let found = found.ok_or_else(|| vec![not_found(&name)])?;
+    let put = Put {
+        kind: None,
+        description: None,
+        meta,
+        sites,
+        fields: Vec::new(),
+        value: None,
+    };
+    let merged = secret::merge(&name, Some(&found.secret), &put)?;
+    let (changed, pending) = written(&mut store, Some(&found), &name, &merged)?;
+    Ok(json!({
+        "secret": name.to_string(),
+        "changed": changed,
+        "pending": pending,
     }))
 }
 

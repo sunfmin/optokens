@@ -239,6 +239,13 @@ fn rows() -> Vec<Row> {
         &[
             (changed, "get db --field A --fresh", false, got, [1, 0]),
             ("`mv --now`", "mv db web --now", false, EDIT, [3, 1]),
+            (
+                "`annotate --now` of a changed Meta",
+                "annotate web --meta {\"a\":1} --now",
+                false,
+                EDIT,
+                [3, 1],
+            ),
         ],
     ));
     let limited = json!({ "name": "RateLimitExceeded", "message": "rate limit exceeded" });
