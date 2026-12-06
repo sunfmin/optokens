@@ -7,3 +7,7 @@ release = true
 [[departure]]
 rule = "flux"
 adr = "docs/adr/0006-no-flux.md"
+
+[[departure]]
+rule = "crates"
+adr = "docs/adr/0027-one-crate-not-the-crates-split.md"
