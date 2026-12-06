@@ -11,3 +11,7 @@ adr = "docs/adr/0006-no-flux.md"
 [[departure]]
 rule = "crates"
 adr = "docs/adr/0027-one-crate-not-the-crates-split.md"
+
+[[departure]]
+rule = "handle"
+adr = "docs/adr/0028-no-typed-request-through-one-handle.md"
