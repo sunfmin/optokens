@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A Secret's item is titled `<service>`, or `<service>.<account>` when the account is not `default`: never a `/`, which `op read \"op://<vault>/<title>/...\"`",
+  "source": "docs/adr/0013-a-vault-items-title-holds-no-slash.md:5"
+}

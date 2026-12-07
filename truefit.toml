@@ -11,7 +11,7 @@ tests = "cargo test --workspace -- --list"
 name = "one-json-object"
 says = "Every command prints one JSON object on stdout; a failure is `{\"error\": …}` with a non-zero exit."
 source = "docs/adr/0001-one-json-object-but-get-and-env.md:5"
-check = ["test put_list_get_env_rm_a_profile, an_unknown_command_is_refused_with_its_fix, a_failing_1password_call_is_refused_with_what_it_said"]
+check = ["test put_list_get_env_rm_a_profile, an_unknown_topic_is_refused_naming_the_topics, a_failing_1password_call_is_refused_with_what_it_said"]
 
 [[promise]]
 name = "get-and-env-errors-on-stderr"
@@ -307,3 +307,28 @@ name = "bad-site-file-breaks-no-other-read"
 says = "The site file is read only then, so a bad one breaks no other read."
 source = "docs/adr/0024-a-secret-may-be-limited-to-sites.md:13"
 check = ["test a_site_that_is_no_slug_is_refused_and_a_bad_site_file_refuses_a_secret_with_sites"]
+
+# Every write answers its undo (ADR 0026).
+[[promise]]
+name = "a-new-secret-or-description-put-answers-its-undo"
+says = "`put` of a new Secret: its `rm`. `put` that changed only the description: the `put --description` with the old one."
+source = "docs/adr/0026-every-write-answers-its-undo.md:11"
+check = ["test a_writes_undo_puts_the_world_back, a_new_secret_is_removed"]
+
+[[promise]]
+name = "a-layout-rewrite-put-is-irreversible"
+says = "A `put` that only rewrote an item an earlier optokens wrote into this layout: irreversible, as no command writes the old layout."
+source = "docs/adr/0026-every-write-answers-its-undo.md:13"
+check = ["test a_secret_titled_with_a_slash_is_found_by_every_command_and_put_retitles_it_in_place, a_layout_rewrite_alone_is_irreversible"]
+
+[[promise]]
+name = "init-is-irreversible-and-names-no-token"
+says = "It wrote the token over the token file; the old token would come back only as a secret on a command line, or through a second `init` and a person on its link, which is no command line an agent runs."
+source = "docs/adr/0026-every-write-answers-its-undo.md:15"
+check = ["test the_token_is_written_owner_only_and_checked_through_the_copy_and_a_second_run_is_the_same"]
+
+[[promise]]
+name = "mv-answers-changed-beside-its-undo"
+says = "`mv` now answers `changed` (always `true`) beside its `undo`."
+source = "docs/adr/0026-every-write-answers-its-undo.md:26"
+check = ["test a_writes_undo_puts_the_world_back, mv_moves_back"]

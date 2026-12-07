@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Undo: every write's `--now` taken as given (`Writes::Now` in `src/commands.rs`'s `to_write` and `moved`).",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:23",
+  "why": "the record's undo note, advice to whoever reverts it"
+}

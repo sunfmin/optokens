@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The page names the Secret (`<service>/<account>`) and its Description, and has one input per Field it asks for: plain text for a `--show` Field, a password input for the rest; a Field already set shows only \"already set\", its value never on the page, and every piece of text on it is HTML-escaped.",
+  "source": "docs/adr/0008-the-one-time-links-rules.md:19"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`init --check`'s probe that waits is refused at its check (`probe_written`, `probe_removed`): a write that reached only the local file proves no grant.",
+  "source": "docs/adr/0016-a-write-1password-cannot-take-waits.md:9"
+}

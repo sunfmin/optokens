@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Items written when every value was `CONCEALED` read back as they are; nothing migrates them.",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:16"
+}

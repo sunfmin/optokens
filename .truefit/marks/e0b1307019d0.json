@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A serde `Request` and `Answer` for every command and one `handle`, per agent-cli; doctor would still find it, as the `Request` would be in no pure crate until 0006 and 0027 are undone.",
+  "source": "docs/adr/0028-no-typed-request-through-one-handle.md:11",
+  "why": "an option the record weighed and rejected, not what optokens does"
+}

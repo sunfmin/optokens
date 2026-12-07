@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "optokens' `put`, `rm` and `mv` promise one write that reaches 1Password, or waits only when it cannot (decision records 16 and 17); staging them, an `optokens push` and a `--now` are a change of their own, on Felix's words of 2026-11-28 that opcore's record 6 quotes.",
+  "source": "docs/adr/0020-a-command-that-writes-writes-through.md:3",
+  "why": "decision record 20, superseded by 21 for put, mv and rm; --now's write through, what it keeps, is registered from 21 (now-writes-through)"
+}

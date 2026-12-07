@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Undo: open every Store on demand; writes then stage.",
+  "source": "docs/adr/0020-a-command-that-writes-writes-through.md:15",
+  "why": "the record's undo note, advice to whoever reverts it"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A Sync is one list and one batch get of the items that changed, signed in to the vault id the Copy keeps: only its first Sync, or one whose kept id no longer names the vault, lists the vaults.",
+  "source": "docs/adr/0015-reach-1password-through-opcore.md:11"
+}

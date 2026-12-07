@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The site file is read only then, so a bad one breaks no other read.",
+  "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:13"
+}

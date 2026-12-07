@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`optokens push` sends every staged change in one process, one of the account's requests: each Secret's changes folded into one write (opcore's push), each made on the item as 1Password holds it then, then the pull of a Sync.",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:12"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "rustls does it; its crypto provider is graviola (`rustls-graviola`), which is Rust and assembly with no C, so every target builds with no C toolchain: the gate clippy-checks `x86_64-pc-windows-msvc` with plain `cargo`, which cannot compile *ring*'s C (it finds no `assert.h`, tried 2026-11-26), and aws-lc-rs needs a C toolchain and cmake.",
+  "source": "docs/adr/0010-tls-through-rustls-and-graviola.md:3",
+  "why": "why graviola was chosen; what it buys, every target building with plain cargo, is five-platforms' Windows clippy"
+}

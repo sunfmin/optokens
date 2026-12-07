@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`copy.pending` is sealed under the token as the Copy is, so decision record 2's invariant stands; it is never rebuilt, so the account topic says not to delete it.",
+  "source": "docs/adr/0016-a-write-1password-cannot-take-waits.md:10"
+}

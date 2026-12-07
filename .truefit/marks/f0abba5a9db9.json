@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`list` marks a Secret whose write waits `\"pending\": true`. Another host sees the write only once a Sync here has pushed it.",
+  "source": "docs/adr/0017-a-write-whose-sync-cannot-reach-1password-waits-too.md:20"
+}

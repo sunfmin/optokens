@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "optokens reaches 1Password only through opcore, which runs 1Password's SDK Core inside optokens.",
+  "source": "docs/adr/0015-reach-1password-through-opcore.md:9",
+  "why": "ADR 0015's undo note, its test arrangement and its lead sentence (kept by no-process-reaches-1password), and ADR 0002's superseded promises (decision record 15 holds them now)"
+}

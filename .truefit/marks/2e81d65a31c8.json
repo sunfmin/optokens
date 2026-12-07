@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Decided by the control session for Felix: 「Chose: the mytokens form, because Felix said 「标题去掉斜杠可以」 (2026-11-27) and it is the only form `op://` can address.」",
+  "source": "docs/adr/0013-a-vault-items-title-holds-no-slash.md:3",
+  "why": "the decision's source quoted (the owner's or a lead's words, or the record it follows); the promises it makes are registered from the record's own sentences"
+}

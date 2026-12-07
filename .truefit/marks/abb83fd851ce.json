@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "opcore 7278bfd (its decision record 6) stages every write of a Copy on demand: it reaches no 1Password until the tool pushes.",
+  "source": "docs/adr/0020-a-command-that-writes-writes-through.md:3",
+  "why": "context: what 1Password, opcore or an earlier cut did, not a promise optokens makes"
+}

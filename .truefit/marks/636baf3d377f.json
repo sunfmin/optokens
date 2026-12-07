@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Decided by the tech lead for Felix: 「Chose: A, because it keeps optokens' rule as it is (a value only on pipes and in a child's environment, never in argv or a temp file): the shell puts only `/dev/fd/N` in argv.」",
+  "source": "docs/adr/0012-several-generated-secrets-each-on-a-pipe-of-its-own.md:3",
+  "why": "the decision's source quoted (the owner's or a lead's words, or the record it follows); the promises it makes are registered from the record's own sentences"
+}

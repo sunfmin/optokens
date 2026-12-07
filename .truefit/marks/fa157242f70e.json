@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Every command prints one JSON object on stdout; a failure is `{\"error\": …}` with a non-zero exit.",
+  "source": "docs/adr/0001-one-json-object-but-get-and-env.md:5"
+}

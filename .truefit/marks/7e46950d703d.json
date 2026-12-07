@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Undo: template every value as `CONCEALED` again; items written as `STRING` read back the same.",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:23"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "After that Sync, a write opcore answers as waiting (the rate limit, the network, 1Password down) is no failure: it waits sealed in `copy.pending`, opcore's warning goes to stderr, and the answer carries `\"pending\": true` (`false` for every write that went through, or no write). An agent that reads only stdout still learns that the vault does not hold it yet.",
+  "source": "docs/adr/0016-a-write-1password-cannot-take-waits.md:8"
+}

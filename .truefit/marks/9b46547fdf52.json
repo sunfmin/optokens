@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "They send their errors to stderr and leave stdout empty on an error, so `$(…)` and `eval` never capture an error.",
+  "source": "docs/adr/0001-one-json-object-but-get-and-env.md:5"
+}
