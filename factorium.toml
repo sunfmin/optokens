@@ -1,9 +1,12 @@
 # How factorium gates this repo (factorium SPEC.md §5).
 [gate]
 fast = "./gate.sh"
-fast_limit = 300
+# Both limits are about twice what `./gate.sh` took cold, with no target/ and no
+# .slimfit/out, under `factorium worker exclusive` on 18 cores (2026-12-08):
+# 167s at load 139 to 126 % (start to end), 174s at load 115 to 200 %.
+fast_limit = 350
 slow = "./gate.sh"
-slow_limit = 300
+slow_limit = 350
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 
 [cut]
