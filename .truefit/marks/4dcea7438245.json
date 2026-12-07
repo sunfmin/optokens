@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Linux and Windows built by the tap's workflow too: its runner lacks zig and cargo-xwin, and every sibling's run would change.",
+  "source": "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:20",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

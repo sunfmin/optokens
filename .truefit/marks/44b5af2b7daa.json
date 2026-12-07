@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "optokens' writes are `init`, `site`, `put`, `annotate`, `mv` and `rm`. Decided by a factorium worker for Felix, 2026-12-04, within this repo's invariant that a secret's value is never in any process's argv.",
+  "source": "docs/adr/0026-every-write-answers-its-undo.md:3",
+  "why": "a list of the commands the record applies to and who decided it, not a behaviour a run could break"
+}

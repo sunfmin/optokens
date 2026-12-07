@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A type is a change only for a Field this `put` sets, so a `put` that changes neither value nor type writes nothing.",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:14"
+}

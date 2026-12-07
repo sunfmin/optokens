@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The type changes only how 1Password shows a field: `get`, `env` and `list` give out the same as before.",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:16"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Felix, 2026-11-26: 「Chose: B, because a value given on the command line is not secret by optokens' own rule, and hiding it only makes the vault harder to read.」 (B: a Field's type follows how its value came in: not secret → `STRING`, secret → `CONCEALED`.)",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:3"
+}

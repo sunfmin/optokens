@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A cut built and published everything from the cutting host, its macOS binary aarch64 only and signed ad hoc by the linker.",
+  "source": "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:7",
+  "why": "context: what 1Password, opcore or an earlier cut did, not a promise optokens makes"
+}

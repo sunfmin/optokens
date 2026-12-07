@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "optokens is built for agent-cli's five platforms: macOS arm64 and x86_64, Linux arm64 and x86_64 (musl), and Windows x86_64 (msvc). There is no Windows host to run the tests on, so the gate checks the Windows build with clippy for `x86_64-pc-windows-msvc`, and a Windows-only branch cannot rot unbuilt.",
+  "source": "docs/adr/0004-five-platforms.md:5"
+}

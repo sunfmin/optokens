@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`put --field-from-pipe \"<Label>=<path>\"`, repeatable, split on the first `=` as `--set` is, is written `Label=<(command)`: the shell runs the command and puts only its pipe's path on the command line.",
+  "source": "docs/adr/0012-several-generated-secrets-each-on-a-pipe-of-its-own.md:5",
+  "why": "describes the flag's syntax and what the shell does; put's refusal of anything but a pipe is the promise (field-from-pipe-takes-only-a-pipe)"
+}

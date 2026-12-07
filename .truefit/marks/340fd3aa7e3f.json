@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The link listens only on the tailnet address `tailscale ip` names that is on one of this host's interfaces; with no `tailscale` or no such address it stores nothing, and its refusal names what is missing.",
+  "source": "docs/adr/0008-the-one-time-links-rules.md:21"
+}

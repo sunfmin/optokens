@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Each syncs first, so its reads are as on demand: a Life that never ends syncs only with no Copy yet.",
+  "source": "docs/adr/0020-a-command-that-writes-writes-through.md:7",
+  "why": "decision record 20, superseded by 21 for put, mv and rm; --now's write through, what it keeps, is registered from 21 (now-writes-through)"
+}

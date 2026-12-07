@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "optokens reaches 1Password only with `--fresh`, at a write (`put`, `rm`, `mv`), at a Secret the Copy lacks, or with no Copy yet: opcore's Copy on demand (`Syncs::OnDemand`, opcore's decision record 5).",
+  "source": "docs/adr/0019-the-copy-syncs-on-demand.md:10"
+}

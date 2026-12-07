@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A write through on every `put` when 1Password answers: one request a write, the cost this removes.",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:20",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Not taken in this bump: it gives up \"a write is never based on a stale item\", and a `put` of a name another host made since could create a second item; it is the owner's call, kept for its own issue.",
+  "source": "docs/adr/0016-a-write-1password-cannot-take-waits.md:14",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

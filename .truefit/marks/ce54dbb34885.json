@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Keep `<service>/<account>`. Rejected: `op://` cannot reach it, so a person or script holding only `op` cannot read a Secret.",
+  "source": "docs/adr/0013-a-vault-items-title-holds-no-slash.md:13",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

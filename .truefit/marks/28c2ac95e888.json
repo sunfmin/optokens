@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Stage, then `Copy::push` in the same command: a second `ItemsList` and `ItemsGetAll` after the Sync the command made, and a write 1Password refuses answers `Ok`, its refusal only a warning, so `put` could no longer refuse it.",
+  "source": "docs/adr/0020-a-command-that-writes-writes-through.md:13",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

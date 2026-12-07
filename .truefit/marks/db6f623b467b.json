@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Undo: undo 0027 (and 0006), define `Request` and `Answer` in the pure crate, run every command through `handle`, and drop the `[[departure]]` from `agent-cli.toml`.",
+  "source": "docs/adr/0028-no-typed-request-through-one-handle.md:14",
+  "why": "how to undo the decision, advice to the reader, not a behaviour"
+}

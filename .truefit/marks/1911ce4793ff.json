@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Decided by the control tech lead for Felix: 「Chose: notes only, because the notes are what 1Password shows in its list, and the section was chosen for metadata only to avoid clashing with a Field label, which the notes cannot do.」",
+  "source": "docs/adr/0014-a-secrets-description-is-the-items-notes.md:3",
+  "why": "the decision's source quoted (the owner's or a lead's words, or the record it follows); the promises it makes are registered from the record's own sentences"
+}
