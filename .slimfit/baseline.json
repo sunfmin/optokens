@@ -178,6 +178,15 @@
       "seconds": 0.655,
       "suite_seconds": 8.409,
       "reason": "Its time is ~30 real optokens processes against the stand-in Core, one per docs/budget.md row: each command being a new process (its first vault call after sign-in spending one read more) is what the table states; the rest (~0.15s) is one cargo metadata, the stable way to find the opcore source Cargo.lock pins, whose decision record 1 holds the costs"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::secrets::a_writes_undo_puts_the_world_back",
+      "kind": "slow-test",
+      "hash": "a12bdad2af9fe1bd",
+      "seconds": 2.116,
+      "suite_seconds": 12.411,
+      "reason": "Each of its 11 reversible writes runs as a real optokens process, its undo lines through a real shell, and the world before, after the undo and after the push is read back through the CLI: its time is those process starts, which are what it checks (that the printed undo lines work as a shell runs them)"
     }
   ],
   "kept_files": [
