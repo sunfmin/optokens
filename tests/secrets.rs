@@ -2205,9 +2205,11 @@ fn a_writes_undo_puts_the_world_back() {
         &["site", "cn"],
         &["site", "--clear"],
     ];
+    // Each write starts from this world with nothing staged: the loop
+    // checks it is back to both after each push.
+    let before = world(&host);
+    assert_eq!(staged(&host), 0);
     for write in writes {
-        let before = world(&host);
-        let pending = staged(&host);
         let ran = run(&host, write);
         assert_eq!(ran.code, 0, "{write:?}: {}", ran.stdout);
         let answer = ran.json();
@@ -2227,7 +2229,6 @@ fn a_writes_undo_puts_the_world_back() {
             "{write:?} then {}",
             answer["undo"]
         );
-        assert!(staged(&host) >= pending);
         assert_eq!(run(&host, &["push"]).code, 0);
         assert_eq!(staged(&host), 0);
         assert_eq!(
