@@ -1,5 +1,5 @@
 #!/bin/sh
-# The fast gate (factorium.toml): fmt, clippy (native and for Windows), no crate that builds C, then slimfit runs the tests once and checks them against .slimfit/baseline.json, then truefit checks its stand-ins' contracts, then docfit checks this repo's own documents, then the release script short of publishing and its push racing another cut's, then the version a tagless clone stamps.
+# The fast gate (factorium.toml): fmt, clippy (native and for Windows), the release's check of the other platforms, no crate that builds C, then slimfit runs the tests once and checks them against .slimfit/baseline.json, then truefit checks its stand-ins' contracts, then docfit checks this repo's own documents, then the release script short of publishing and its push racing another cut's, then the version a tagless clone stamps.
 set -eu
 cd "$(dirname "$0")"
 [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
@@ -9,6 +9,9 @@ cargo clippy --all-targets --quiet -- -D warnings
 # The Windows build, checked (not linked or run: there is no Windows host), so a
 # Windows-only branch cannot rot. rust-toolchain.toml installs its target.
 cargo clippy --all-targets --target x86_64-pc-windows-msvc --quiet -- -D warnings
+# Each platform built besides macOS, checked with the release's flags before the
+# tests run (the dry release below builds them all, later and slower).
+packaging/release.sh check
 # No C on any target (ADR 0010; opcore's decision record 1): `cargo tree -i`
 # prints nothing, or fails, for a crate that is not built.
 for c in cc cmake; do
