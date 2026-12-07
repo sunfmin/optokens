@@ -1,0 +1,40 @@
+{
+  "tree": "d5f465de491bc3e632fa1c3b4f8057f20972e34f+a8daf047195993b1",
+  "picker": "codex:01a24fa8-0213-7422-bc5d-b0eb4227b0e9:default",
+  "author": "claude-code:d5e43e06-c91b-5bd3-a3ca-b9a4a707c318:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/commands.rs:190:44: replace || with && in put_secret",
+        "why": "The two linked previews already differ from the stored state, so both can report changed even if the link stops counting as a change on its own.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "src/commands.rs:148:38: replace || with && in put_secret",
+        "why": "The bare preview targets a new name, where both operands are true, so it can miss the regression for a bare put of an existing secret.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:290:54: delete ! in annotated",
+        "why": "Staged annotation behaves identically under this mutation, so detecting it requires exercising annotation with --now.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:456:26: delete ! in moved",
+        "why": "A staged rename never distinguishes this mutation, which swaps when mv --now performs its strict sync between execution and preview.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "src/init.rs:72:16: delete ! in run",
+        "why": "The successful preview skips this branch, and a failed probe can still return the same error kind while giving incorrect advice about which files were saved.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 102
+}
