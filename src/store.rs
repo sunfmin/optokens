@@ -59,10 +59,9 @@ impl Store {
     }
 
     /// The Store for `put` and `rm`: staged, as held; or with `now` writing
-    /// through, synced first ([`Store::sync_to_write`]). A `dry` run's is
-    /// the Copy as held, `now` or not: it reaches no 1Password.
-    pub fn to_write(env: &Env, now: bool, dry: bool) -> Result<Store, Vec<Refusal>> {
-        if !now || dry {
+    /// through, synced first ([`Store::sync_to_write`]).
+    pub fn to_write(env: &Env, now: bool) -> Result<Store, Vec<Refusal>> {
+        if !now {
             return Store::open(env, Writes::Staged);
         }
         let mut store = Store::open(env, Writes::Now)?;

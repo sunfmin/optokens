@@ -142,7 +142,7 @@ fn put_secret(
     // Staged, the write is based on the Copy as held; with `--now` it
     // syncs first, and when 1Password cannot be reached goes on from the
     // Copy and stays staged.
-    let mut store = Store::to_write(env, args.now, dry)?;
+    let mut store = Store::to_write(env, args.now && !dry)?;
     let found = store.held(&name).map_err(|r| vec![r])?;
     let existing = found.as_ref().map(|f| &f.secret);
     let single = bare && (!annotated || existing.is_none());
@@ -188,8 +188,8 @@ fn put_secret(
     }
     // A dry run serves no link: a value entered on it is taken as new.
     let linked = dry && (!asked.is_empty() || single);
-    let write = Write::new(args.now, dry);
-    let (changed, pending) = write.over(&mut store, found.as_ref(), &name, &merged, linked)?;
+    let pending = preview(dry, args.now);
+    let (changed, pending) = written(&mut store, found.as_ref(), &name, &merged, linked, pending)?;
     let undo = changed.then(|| undo::write(&name, existing, &merged, args.now));
     Ok(Undo::answered(
         undo,
@@ -203,54 +203,44 @@ fn put_secret(
     ))
 }
 
-/// How a write of the Store is made: with `--now`, and whether it is a
-/// `--dry-run`, which decides as the write would and writes nothing.
-#[derive(Clone, Copy)]
-struct Write {
-    now: bool,
-    dry: bool,
+/// What a `--dry-run` answers for `pending`, `None` for a write: staged
+/// without `--now`, pushed with it.
+fn preview(dry: bool, now: bool) -> Option<bool> {
+    dry.then_some(!now)
 }
 
-impl Write {
-    fn new(now: bool, dry: bool) -> Write {
-        Write { now, dry }
+/// Makes `write` on `store`: whether it waits for a push; for a dry run
+/// (`preview`), what it would answer, writing nothing.
+fn made(
+    store: &mut Store,
+    preview: Option<bool>,
+    write: impl FnOnce(&mut Store) -> Result<Written, Refusal>,
+) -> Result<bool, Vec<Refusal>> {
+    match preview {
+        Some(pending) => Ok(pending),
+        None => Ok(write(store).map_err(|r| vec![r])?.waits()),
     }
+}
 
-    /// Makes `write` on `store` unless this is a dry run: whether it waits
-    /// for a push. A dry run answers what it would: staged without `--now`,
-    /// pushed with it.
-    fn made(
-        self,
-        store: &mut Store,
-        write: impl FnOnce(&mut Store) -> Result<Written, Refusal>,
-    ) -> Result<bool, Vec<Refusal>> {
-        match self.dry {
-            true => Ok(!self.now),
-            false => Ok(write(store).map_err(|r| vec![r])?.waits()),
-        }
+/// Writes `merged` over `found`, the Secret `name` as held, when that
+/// changes it (`linked`: it holds a value still to be entered on the link,
+/// so it does): whether it changed, and whether the write waits for a push.
+/// An item an earlier optokens wrote is rewritten in this layout, in place.
+fn written(
+    store: &mut Store,
+    found: Option<&Found>,
+    name: &Name,
+    merged: &secret::Secret,
+    linked: bool,
+    preview: Option<bool>,
+) -> Result<(bool, bool), Vec<Refusal>> {
+    let stale = found.is_some_and(|f| !f.current);
+    let changed = linked || found.map(|f| &f.secret) != Some(merged) || stale;
+    let mut pending = false;
+    if changed {
+        pending = made(store, preview, |s| s.write(found, name, merged))?;
     }
-
-    /// Writes `merged` over `found`, the Secret `name` as held, when that
-    /// changes it (`linked`: it holds a value to be entered on the link, so
-    /// it does): whether it changed, and whether the write waits for a
-    /// push. An item an earlier optokens wrote is rewritten in this layout,
-    /// in place.
-    fn over(
-        self,
-        store: &mut Store,
-        found: Option<&Found>,
-        name: &Name,
-        merged: &secret::Secret,
-        linked: bool,
-    ) -> Result<(bool, bool), Vec<Refusal>> {
-        let stale = found.is_some_and(|f| !f.current);
-        let changed = linked || found.map(|f| &f.secret) != Some(merged) || stale;
-        let mut pending = false;
-        if changed {
-            pending = self.made(store, |s| s.write(found, name, merged))?;
-        }
-        Ok((changed, pending))
-    }
+    Ok((changed, pending))
 }
 
 // `annotate`'s command line; its help is the manual's.
@@ -296,8 +286,8 @@ fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
     let (Some(name), true) = (name, faults.is_empty()) else {
         return Err(faults);
     };
-    let write = Write::new(args.now, args.dry_run.dry_run);
-    let mut store = Store::to_write(env, args.now, write.dry)?;
+    let dry = args.dry_run.dry_run;
+    let mut store = Store::to_write(env, args.now && !dry)?;
     let found = store.held(&name).map_err(|r| vec![r])?;
     let found = found.ok_or_else(|| vec![not_found(&name)])?;
     let put = Put {
@@ -306,7 +296,8 @@ fn annotated(env: &Env, args: AnnotateArgs) -> Result<Value, Vec<Refusal>> {
         ..Put::default()
     };
     let merged = secret::merge(&name, Some(&found.secret), &put)?;
-    let (changed, pending) = write.over(&mut store, Some(&found), &name, &merged, false)?;
+    let pending = preview(dry, args.now);
+    let (changed, pending) = written(&mut store, Some(&found), &name, &merged, false, pending)?;
     let undo = changed.then(|| undo::write(&name, Some(&found.secret), &merged, args.now));
     Ok(Undo::answered(
         undo,
@@ -447,7 +438,7 @@ pub fn list(env: &Env, fresh: bool) -> Answer {
 /// item, which keeps its id, Fields, kind, description, Meta, history and
 /// what optokens does not own of it; with `now`, a Sync first and a push.
 pub fn mv(env: &Env, from: (&str, &str), to: (&str, &str), now: bool, dry: bool) -> Answer {
-    match moved(env, from, to, Write::new(now, dry)) {
+    match moved(env, from, to, now, dry) {
         Ok(answer) => Answer::json(&answer),
         Err(faults) => Answer::refused(faults),
     }
@@ -457,18 +448,15 @@ fn moved(
     env: &Env,
     from: (&str, &str),
     to: (&str, &str),
-    write: Write,
+    now: bool,
+    dry: bool,
 ) -> Result<Value, Vec<Refusal>> {
     let old = Name::new(from.0, from.1).map_err(|r| vec![r])?;
     let new = Name::new(to.0, to.1).map_err(|r| vec![r])?;
-    let now = write.now;
-    let writes = if now && !write.dry {
-        Writes::Now
-    } else {
-        Writes::Staged
-    };
+    let through = now && !dry;
+    let writes = if through { Writes::Now } else { Writes::Staged };
     let mut store = Store::open(env, writes)?;
-    if now && !write.dry {
+    if through {
         store.synced().map_err(|r| vec![r])?;
     }
     let found = store.held(&old).map_err(|r| vec![r])?;
@@ -480,7 +468,9 @@ fn moved(
             "`optokens rm` it first, or `mv` onto another name",
         )]);
     }
-    let pending = write.made(&mut store, |s| s.write(Some(&found), &new, &found.secret))?;
+    let pending = made(&mut store, preview(dry, now), |s| {
+        s.write(Some(&found), &new, &found.secret)
+    })?;
     Ok(Undo::answered(
         Some(undo::mv(&old, &new, now)),
         json!({ "secret": new.to_string(), "from": old.to_string(), "changed": true, "pending": pending }),
@@ -489,15 +479,14 @@ fn moved(
 
 /// Removes the Secret; nothing to remove is no fault.
 pub fn rm(env: &Env, service: &str, account: &str, now: bool, dry: bool) -> Answer {
-    let write = Write::new(now, dry);
     let removed = Name::new(service, account)
         .map_err(|r| vec![r])
         .and_then(|name| {
-            let mut store = Store::to_write(env, now, dry)?;
+            let mut store = Store::to_write(env, now && !dry)?;
             let found = store.held(&name).map_err(|r| vec![r])?;
             let mut pending = false;
             if let Some(found) = &found {
-                pending = write.made(&mut store, |s| s.delete(&found.item.id))?;
+                pending = made(&mut store, preview(dry, now), |s| s.delete(&found.item.id))?;
             }
             Ok((name, found.is_some(), pending))
         });

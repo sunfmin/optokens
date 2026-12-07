@@ -66,25 +66,19 @@ fn run(env: &Env, args: InitArgs) -> Result<Value, Vec<Refusal>> {
     let source = token.source.clone();
     let dir = account::config_dir(env).map_err(|r| vec![r])?;
     // A dry run makes no check: each writes to the vault, the probe.
-    let checked = match dry {
-        true => Ok(()),
-        false => checks(&mut Store::new(
-            &token,
-            vault.name.clone(),
-            &dir,
-            Writes::Now,
-        )),
-    };
-    checked.map_err(|mut refusal| {
-        if !args.check {
-            refusal.fault = format!(
-                "{}; the token file `{}` and the vault file are written and kept, so once it is fixed `optokens init --check` checks again with no new link",
-                refusal.fault,
-                source.name()
-            );
-        }
-        vec![refusal]
-    })?;
+    if !dry {
+        let mut store = Store::new(&token, vault.name.clone(), &dir, Writes::Now);
+        checks(&mut store).map_err(|mut refusal| {
+            if !args.check {
+                refusal.fault = format!(
+                    "{}; the token file `{}` and the vault file are written and kept, so once it is fixed `optokens init --check` checks again with no new link",
+                    refusal.fault,
+                    source.name()
+                );
+            }
+            vec![refusal]
+        })?;
+    }
     let answer = json!({
         "token": source.json(),
         "vault": { "name": vault.name, "file": vault.file },
