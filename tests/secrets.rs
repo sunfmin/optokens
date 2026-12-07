@@ -2112,6 +2112,60 @@ fn world(host: &Host) -> Value {
     })
 }
 
+/// `write` with `--dry-run`: what it answers, once it is seen to change
+/// nothing (the world, what is staged) and to reach no 1Password.
+fn dry_run(host: &Host, write: &[&str]) -> Value {
+    let before = (world(host), run(host, &["status"]).json());
+    calls(host);
+    let ran = run(host, &[write, &["--dry-run"]].concat());
+    assert_eq!(
+        ran.code, 0,
+        "{write:?} --dry-run: {}{}",
+        ran.stdout, ran.stderr
+    );
+    assert_eq!(calls(host), Vec::<String>::new(), "{write:?} --dry-run");
+    let after = (world(host), run(host, &["status"]).json());
+    assert_eq!(after, before, "{write:?} --dry-run");
+    ran.json()
+}
+
+/// A dry run of a write that would serve a link, or reach 1Password,
+/// answers what it would with neither: no tailnet here, no 1Password call,
+/// nothing written; a value entered on the link counts as new.
+#[test]
+fn a_dry_run_serves_no_link_and_makes_no_check() {
+    let host = host();
+    let seeded = run(&host, &["put", "--now", "db", "--set", "User=svc"]);
+    assert_eq!(seeded.code, 0, "{}", seeded.stdout);
+    assert_eq!(
+        dry_run(&host, &["put", "db", "--fields", "Password"]),
+        json!({ "secret": "db/default", "changed": true, "pending": true, "kind": "static",
+                "fields": ["User", "Password"], "undo": null,
+                "irreversible": "it changed the Fields of `db/default`, and putting them back would put a secret value on a command line, or drop a Field, which no command does: `optokens rm` it and `put` it again to start over" })
+    );
+    assert_eq!(
+        dry_run(&host, &["put", "--now", "new"]),
+        json!({ "secret": "new/default", "changed": true, "pending": false, "kind": "static",
+                "fields": null, "undo": ["optokens rm new --now"] })
+    );
+    assert_eq!(
+        dry_run(&host, &["rm", "--now", "db"])["changed"],
+        json!(true)
+    );
+    let config = host.config();
+    let init = dry_run(&host, &["init", "--vault", "other"]);
+    assert_eq!(
+        init["vault"],
+        json!({ "name": "other", "file": config.join("vault") })
+    );
+    assert_eq!(
+        init["token"],
+        json!({ "from": "file", "at": config.join("token") })
+    );
+    assert_eq!(init["undo"], Value::Null);
+    assert!(!config.join("vault").exists() && !config.join("token").exists());
+}
+
 /// Runs each line of `undo` as a shell runs it, `optokens` being this binary.
 fn undone(host: &Host, undo: &Value) {
     for line in undo.as_array().unwrap_or_else(|| panic!("no undo: {undo}")) {
@@ -2210,9 +2264,11 @@ fn a_writes_undo_puts_the_world_back() {
     let before = world(&host);
     assert_eq!(staged(&host), 0);
     for write in writes {
+        let dry = dry_run(&host, write);
         let ran = run(&host, write);
         assert_eq!(ran.code, 0, "{write:?}: {}", ran.stdout);
         let answer = ran.json();
+        assert_eq!(dry, answer, "{write:?} --dry-run");
         assert_eq!(answer["changed"], true, "{write:?}: {answer}");
         undone(&host, &answer["undo"]);
         // An undo of a staged write is staged too: the Copy reads as before
@@ -2246,7 +2302,9 @@ fn a_writes_undo_puts_the_world_back() {
         &["site", "jp"],
         &["rm", "nothing"],
     ] {
+        let dry = dry_run(&host, write);
         let answer = run(&host, write).json();
+        assert_eq!(dry, answer, "{write:?} --dry-run");
         assert_eq!(answer["changed"], false, "{write:?}: {answer}");
         assert!(answer.get("undo").is_none(), "{write:?}: {answer}");
     }
