@@ -11,7 +11,7 @@ tests = "cargo test --workspace -- --list"
 name = "one-json-object"
 says = "Every command prints one JSON object on stdout; a failure is `{\"error\": …}` with a non-zero exit."
 source = "docs/adr/0001-one-json-object-but-get-and-env.md:5"
-check = ["test put_list_get_env_rm_a_profile, an_unknown_command_is_refused_with_its_fix, a_failing_1password_call_is_refused_with_what_it_said"]
+check = ["test put_list_get_env_rm_a_profile, a_bad_command_line_of_get_keeps_stdout_empty, a_failing_1password_call_is_refused_with_what_it_said"]
 
 [[promise]]
 name = "get-and-env-errors-on-stderr"
