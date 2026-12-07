@@ -25,7 +25,7 @@ dependencies = [
 [[package]]
 name = "agent-help"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/agent-cli?rev=07e5001ce03e9caab3d3b97dfba0f4b4d354de80#07e5001ce03e9caab3d3b97dfba0f4b4d354de80"
+source = "git+https://github.com/sunfmin/agent-cli?rev=197d7bf3309f8b7b950165a15d8f4bbb82061d09#197d7bf3309f8b7b950165a15d8f4bbb82061d09"
 dependencies = [
  "agent-help-derive",
  "clap",
@@ -36,7 +36,7 @@ dependencies = [
 [[package]]
 name = "agent-help-derive"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/agent-cli?rev=07e5001ce03e9caab3d3b97dfba0f4b4d354de80#07e5001ce03e9caab3d3b97dfba0f4b4d354de80"
+source = "git+https://github.com/sunfmin/agent-cli?rev=197d7bf3309f8b7b950165a15d8f4bbb82061d09#197d7bf3309f8b7b950165a15d8f4bbb82061d09"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -400,7 +400,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -942,7 +942,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1138,7 +1138,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
