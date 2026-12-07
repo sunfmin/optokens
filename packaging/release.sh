@@ -11,6 +11,10 @@
 #   release.sh doctor         what this Mac lacks to build every platform, each
 #                             with the line that installs it; installs nothing
 #   release.sh check-tag <vX.Y.Z>  exit 0 if cut would take the version, 2 if not
+#   release.sh check          what the gate runs first: `cargo check --locked
+#                             --all-features` for each platform built besides
+#                             macOS, on the pinned toolchain; nothing links,
+#                             so it needs neither zig nor cargo-xwin
 #   release.sh build <vX.Y.Z> <outdir>
 #                             the tap's contract (its .github/workflows/README.md):
 #                             aarch64 and x86_64 macOS built with the version
@@ -80,7 +84,7 @@ DESC="Keeps an agent's secrets in a 1Password vault through a service account"
 NOTE="optokens needs tailscale, on a tailnet, for \`put --fields\` and \`init\`: they serve their one-time link on the tailnet only."
 
 usage() {
-    echo "usage: release.sh doctor | check-tag <vX.Y.Z> | build <vX.Y.Z> <outdir> | dry | cut <vX.Y.Z> | signed <file> | push-file <repo> <path> <file> <message>" >&2
+    echo "usage: release.sh doctor | check-tag <vX.Y.Z> | check | build <vX.Y.Z> <outdir> | dry | cut <vX.Y.Z> | signed <file> | push-file <repo> <path> <file> <message>" >&2
     exit 2
 }
 
@@ -444,6 +448,15 @@ doctor)
 check-tag)
     [ $# -eq 2 ] || usage
     check_tag "$2"
+    exit 0
+    ;;
+check)
+    [ $# -eq 1 ] || usage
+    toolchain
+    for p in $PLATFORMS; do
+        cargo check --locked --all-features --quiet --target "$(target "$p")"
+    done
+    echo "release: check ok ($PLATFORMS)"
     exit 0
     ;;
 build)
