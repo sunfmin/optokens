@@ -2143,6 +2143,12 @@ fn a_dry_run_serves_no_link_and_makes_no_check() {
                 "fields": ["User", "Password"], "undo": null,
                 "irreversible": "it changed the Fields of `db/default`, and putting them back would put a secret value on a command line, or drop a Field, which no command does: `optokens rm` it and `put` it again to start over" })
     );
+    // A Field held empty, asked again: what is entered counts as new,
+    // though the Secret as merged, before the link, is what is held.
+    let empty = run(&host, &["put", "--now", "blank", "--set", "Token="]);
+    assert_eq!(empty.code, 0, "{}", empty.stdout);
+    let asked = ["put", "blank", "--fields", "Token", "--show", "Token"];
+    assert_eq!(dry_run(&host, &asked)["changed"], json!(true));
     assert_eq!(
         dry_run(&host, &["put", "--now", "new"]),
         json!({ "secret": "new/default", "changed": true, "pending": false, "kind": "static",

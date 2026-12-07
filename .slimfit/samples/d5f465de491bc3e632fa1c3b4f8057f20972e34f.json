@@ -1,0 +1,33 @@
+{
+  "tip": "d5f465de491bc3e632fa1c3b4f8057f20972e34f",
+  "from": "4647e5227d7c667cd3719b51727d09430fbb94cb",
+  "pool": 68,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/account.rs:264:5: replace save -> Result<(Token, Vault), Refusal> with Ok((Default::default(), Default::default()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "src/init.rs:72:16: delete ! in run",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:149:13: replace && with || in put_secret",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:282:5: replace annotated -> Result<Value, Vec<Refusal>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:133:8: delete ! in put_secret",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:237:5: replace written -> Result<(bool, bool), Vec<Refusal>> with Ok((false, false))",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
