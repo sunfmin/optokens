@@ -220,6 +220,14 @@
       "commits_90d": 16,
       "commits_total": 16,
       "reason": "Deep already: five functions (template, read, candidates, unique, current) hide the whole vault layout — sections, ids, field types, old layouts (title <service>/<account>, description in the section), sort past ten, keeping other programs' tags/sections/fields — behind Name/Secret. Its pub constants are public only so the help derives the layout from them (cli.rs), one home per fact. Tests go through template/read/current only. The 90-day churn is the layout gaining features (Meta, Sites, notes, opcore) and mutant tests, each landing here because this is the layout's one home; splitting it would spread one concept."
+    },
+    {
+      "suite": "rust",
+      "file": "src/doctor.rs",
+      "prod_lines": 209,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "Already deep: one entry, doctor(&World) -> Value, hides PATH lookup, token/vault/site lookups, bounded tailscale runs and the macOS firewall verdict behind a single answer; the pure parsing lives in tailscale.rs and firewall.rs, and tests/doctor.rs drives only the binary through stand-ins. Its churn is features landing (firewall, --getappblocked, Sites, opcore), not a shallow seam. The one candidate cut, moving check_firewall's rule/team/signed verdict into firewall.rs, would add a seam and duplicate tests already covered end to end."
     }
   ],
   "kept_spans": [
