@@ -178,6 +178,12 @@
       "seconds": 0.655,
       "suite_seconds": 8.409,
       "reason": "Its time is ~30 real optokens processes against the stand-in Core, one per docs/budget.md row: each command being a new process (its first vault call after sign-in spending one read more) is what the table states; the rest (~0.15s) is one cargo metadata, the stable way to find the opcore source Cargo.lock pins, whose decision record 1 holds the costs"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::secrets::put_and_rm_wait_on_this_host_while_1password_cannot_be_reached",
+      "hash": "ba74ce2cf040ca77",
+      "reason": "None of its assertions map onto put_list_get_env_rm_a_profile: it checks writes kept pending on this host while the Core fails with a rate limit (pending:true, the stderr line, reads and list marks showing them, the push on the next sync keeping a Field another host changed, a permission refusal still failing). The other test runs on a reachable Core and never asserts pending. Folding them would put the failing-Core setup into the round-trip test and hide which behaviour broke."
     }
   ],
   "kept_files": [
