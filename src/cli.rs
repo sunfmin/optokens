@@ -33,6 +33,7 @@ pub(crate) const EXIT_ERROR: i32 = 2;
 /// - `put`, `mv` and `rm` stage their change on this host and answer at once with `"pending": true`, reaching no 1Password: the change is sealed in `{const:PENDING_FILE}` beside the Copy, `get`, `env` and `list` on this host show it at once, `list` marks its Secret `"pending": true`, and every read says on stderr, in one `warning:` line, how many changes wait, their file, and `{const:PUSH}`, which sends them. `optokens status` lists them. They reach 1Password, and other hosts, only at a push: `{const:PUSH}`, a write's `--now`, or a `--fresh`, each sending every staged change in one process, one sign-in, in batch calls (every read and write is one of the account's daily requests), each Secret's changes folded into one write. Until then they live only on this host: a host lost before a push loses them, and the file is never rebuilt. Stage a run of changes, then push once.
 /// - `get`, `env` and `list` answer from the Copy, the sealed copy of the vault's Secrets in the config directory, with no network however long ago it was synced. optokens reaches 1Password only at a push, at a `get` or `env` of a Secret the Copy lacks, or when there is no Copy yet. Give `--fresh` right after a Secret was changed on another host: until then a read answers as the Copy holds it. A `get` or `env` of a Secret the Copy lacks syncs once (pushing what is staged), then answers it or refuses `not_found`; when that Sync fails (no network, 1Password down), it answers from the Copy, with one line on stderr, `warning: 1Password could not be synced (<why>); answering from the local copy synced <age> ago`. With no Copy yet, a read whose Sync fails refuses (`vault_failed`), and a write syncs first. A push makes each change on the item as 1Password holds it then: a Field another host changed meanwhile is kept, and one both changed takes this host's value, named in a `warning:` line. A change 1Password cannot take now (no network, the rate limit, 1Password down) stays staged for the next push; one it refuses for good is dropped, named in a `warning:` line.
 /// - A staged write sees only what the Copy holds: a `put` of a Secret another host made since this host's last Sync makes a second item of it at the push. Run `optokens list --fresh` first, or give the write `--now`, which syncs first. `--now` and `--fresh` fail when their Sync fails, except a `put --now` or `rm --now` whose Sync cannot reach 1Password (no network, the rate limit, 1Password down): it goes on from the Copy as held, its change stays staged, and stderr says `1Password could not be reached (<why>); {const:WAITS}`.
+/// - Every write (`init`, `site`, `put`, `annotate`, `mv`, `rm`) takes `--dry-run`: it answers what the write would, `changed`, `pending` and `undo` among them, and writes nothing. It decides from its arguments and the Copy as held, reaching no 1Password even with `--now` (with no Copy yet, it syncs one first, as a read does). It serves no link, so needs no tailnet: a value a person would enter on it counts as new, `changed: true`. `init --dry-run` makes none of its checks, each a write to the vault.
 /// - A command that takes a value a person knows waits for it to be submitted on a one-time link, which it prints first: it does not answer until the person submits it, or the link expires. Every other command asks nothing.
 ///
 /// ## Output
@@ -190,6 +191,8 @@ enum Cmd {
         /// Puts this host in no Site: removes the site file.
         #[arg(long, conflicts_with = "site", verbatim_doc_comment)]
         clear: bool,
+        #[command(flatten)]
+        dry_run: agent_help::DryRun,
     },
     /// Shows one topic of this manual, or all of it.
     ///
@@ -421,6 +424,8 @@ enum Cmd {
         /// Pushes to 1Password before it answers: this change, and every one staged before it.
         #[arg(long, verbatim_doc_comment)]
         now: bool,
+        #[command(flatten)]
+        dry_run: agent_help::DryRun,
     },
     /// Removes a Secret: its item in the vault, every Field with it.
     ///
@@ -454,6 +459,8 @@ enum Cmd {
         /// Pushes to 1Password before it answers: this change, and every one staged before it.
         #[arg(long, verbatim_doc_comment)]
         now: bool,
+        #[command(flatten)]
+        dry_run: agent_help::DryRun,
     },
     /// Sends every change staged on this host to 1Password in one batch, then syncs the Copy.
     ///
@@ -675,7 +682,11 @@ pub(crate) fn run(args: impl IntoIterator<Item = std::ffi::OsString>) -> Answer 
     match cli.command {
         Cmd::Doctor => Answer::json(&doctor::doctor(&World::current())),
         Cmd::Init(args) => init::init(&env, args),
-        Cmd::Site { site, clear: _ } => commands::site(&env, site.as_deref()),
+        Cmd::Site {
+            site,
+            clear: _,
+            dry_run,
+        } => commands::site(&env, site.as_deref(), dry_run.dry_run),
         Cmd::Help { topic: None } => Answer::text(help.index().expect("checked")),
         Cmd::Help { topic: Some(topic) } => match help.topic_help(&topic) {
             Ok(markdown) => Answer::text(markdown),
@@ -713,15 +724,20 @@ pub(crate) fn run(args: impl IntoIterator<Item = std::ffi::OsString>) -> Answer 
             account,
             to_account,
             now,
+            dry_run,
         } => {
-            let to_account = to_account.as_deref().unwrap_or(&account);
-            commands::mv(&env, (&service, &account), (&new_service, to_account), now)
+            let to = (
+                new_service.as_str(),
+                to_account.as_deref().unwrap_or(&account),
+            );
+            commands::mv(&env, (&service, &account), to, now, dry_run.dry_run)
         }
         Cmd::Rm {
             service,
             account,
             now,
-        } => commands::rm(&env, &service, &account, now),
+            dry_run,
+        } => commands::rm(&env, &service, &account, now, dry_run.dry_run),
         Cmd::Push => commands::push(&env),
         Cmd::Status => commands::status(&env),
     }

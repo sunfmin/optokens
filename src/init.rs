@@ -23,6 +23,8 @@ pub struct InitArgs {
     /// Only the checks, with the token and the vault every command finds: no link, nothing written.
     #[arg(long, conflicts_with = "vault", verbatim_doc_comment)]
     check: bool,
+    #[command(flatten)]
+    dry_run: agent_help::DryRun,
 }
 
 /// The one Field the link asks for.
@@ -54,15 +56,26 @@ pub fn init(env: &Env, args: InitArgs) -> Answer {
 }
 
 fn run(env: &Env, args: InitArgs) -> Result<Value, Vec<Refusal>> {
+    let dry = args.dry_run.dry_run;
     let (token, vault) = if args.check {
         account::find(env)?
     } else {
-        let token = enter(env, &args.vault)?;
-        account::save(env, &token, args.vault.trim()).map_err(|r| vec![r])?
+        let token = enter(env, &args.vault, dry)?;
+        account::save(env, &token, args.vault.trim(), dry).map_err(|r| vec![r])?
     };
     let source = token.source.clone();
     let dir = account::config_dir(env).map_err(|r| vec![r])?;
-    checks(&mut Store::new(&token, vault.name.clone(), &dir, Writes::Now)).map_err(|mut refusal| {
+    // A dry run makes no check: each writes to the vault, the probe.
+    let checked = match dry {
+        true => Ok(()),
+        false => checks(&mut Store::new(
+            &token,
+            vault.name.clone(),
+            &dir,
+            Writes::Now,
+        )),
+    };
+    checked.map_err(|mut refusal| {
         if !args.check {
             refusal.fault = format!(
                 "{}; the token file `{}` and the vault file are written and kept, so once it is fixed `optokens init --check` checks again with no new link",
@@ -83,8 +96,9 @@ fn run(env: &Env, args: InitArgs) -> Result<Value, Vec<Refusal>> {
 
 /// The token a person submits on the link for `vault`, trimmed; refused,
 /// before any link is served, with every fault of `vault`, the config
-/// directory and the tailnet.
-fn enter(env: &Env, vault: &str) -> Result<String, Vec<Refusal>> {
+/// directory and the tailnet. A `dry` run serves no link, and so neither
+/// opens the tailnet: its token is empty.
+fn enter(env: &Env, vault: &str, dry: bool) -> Result<String, Vec<Refusal>> {
     let mut faults = Vec::new();
     let name = vault.trim();
     if name.is_empty() || name.chars().any(char::is_control) {
@@ -95,6 +109,13 @@ fn enter(env: &Env, vault: &str) -> Result<String, Vec<Refusal>> {
     }
     if let Err(refusal) = account::config_dir(env) {
         faults.push(refusal);
+    }
+    if dry {
+        return if faults.is_empty() {
+            Ok(String::new())
+        } else {
+            Err(faults)
+        };
     }
     let endpoint = Endpoint::open(std::env::var_os("PATH").as_deref())
         .map_err(|r| faults.push(r))

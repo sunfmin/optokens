@@ -23,6 +23,6 @@ Each undo line takes `--now` when the write did, so it reaches 1Password as the 
 
 ## Consequences
 
-optokens' writes take no `--dry-run`, so the rule's "`--dry-run` answers the same undo" has nothing to apply to until they do. `mv` now answers `changed` (always `true`) beside its `undo`.
+Each write takes `--dry-run` (agent-cli 0.1.56, whose `doctor` asked for it as its `state` rule), which answers the `undo` the write would. `mv` now answers `changed` (always `true`) beside its `undo`.
 
 Undo: drop `undo` and `irreversible` from the answers and `src/undo.rs`.

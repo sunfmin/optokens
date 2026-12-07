@@ -211,9 +211,11 @@ pub fn site(env: &Env) -> Result<Option<Site>, Refusal> {
 /// that changed it, and the Site the file held before (`None`: no file).
 /// Refused, writing nothing, when `site` is no Site. The
 /// config directory is made as [`save`] makes it.
+/// With `dry`, it decides as it would and writes nothing.
 pub fn save_site(
     env: &Env,
     site: Option<&str>,
+    dry: bool,
 ) -> Result<(Option<Site>, bool, Option<String>), Refusal> {
     let dir = config_dir(env)?;
     let file = dir.join(SITE_FILE);
@@ -230,7 +232,7 @@ pub fn save_site(
         Some(name) => {
             crate::secret::parse_site(name, "the Site")?;
             let changed = before.as_deref() != Some(name);
-            if changed {
+            if changed && !dry {
                 make_private_dir(&dir).map_err(cannot)?;
                 replace(&file, name).map_err(cannot)?;
             }
@@ -243,6 +245,7 @@ pub fn save_site(
                 before,
             ))
         }
+        None if dry => Ok((None, before.is_some(), before)),
         None => match std::fs::remove_file(&file) {
             Ok(()) => Ok((None, true, before)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((None, false, None)),
@@ -256,7 +259,8 @@ pub fn save_site(
 /// token file only its owner may read. Each file is written whole under a
 /// fresh name in that directory, opened with `create_new`, then renamed over
 /// the old one, so a reader sees the old file or the new, never a part.
-pub fn save(env: &Env, token: &str, vault: &str) -> Result<(Token, Vault), Refusal> {
+/// With `dry`, it answers the same and writes nothing.
+pub fn save(env: &Env, token: &str, vault: &str, dry: bool) -> Result<(Token, Vault), Refusal> {
     let dir = config_dir(env)?;
     let token_file = dir.join(TOKEN_FILE);
     let vault_file = dir.join(VAULT_FILE);
@@ -269,9 +273,11 @@ pub fn save(env: &Env, token: &str, vault: &str) -> Result<(Token, Vault), Refus
             ),
         )
     };
-    make_private_dir(&dir).map_err(|e| cannot(&dir, e))?;
-    replace(&token_file, token).map_err(|e| cannot(&token_file, e))?;
-    replace(&vault_file, vault).map_err(|e| cannot(&vault_file, e))?;
+    if !dry {
+        make_private_dir(&dir).map_err(|e| cannot(&dir, e))?;
+        replace(&token_file, token).map_err(|e| cannot(&token_file, e))?;
+        replace(&vault_file, vault).map_err(|e| cannot(&vault_file, e))?;
+    }
     Ok((
         Token {
             value: token.to_string(),
