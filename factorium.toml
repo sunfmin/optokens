@@ -3,7 +3,9 @@
 fast = "./gate.sh"
 # Both limits are about twice what `./gate.sh` took cold, with no target/ and no
 # .slimfit/out, under `factorium worker exclusive` on 18 cores (2026-12-08):
-# 167s at load 139 to 126 % (start to end), 174s at load 115 to 200 %.
+# 167s at a load average of 139 to 126 % of the cores (factorium's `load`, start
+# to end), 174s at 115 to 200 %. The slowest green gate of the 29 landings up to
+# 2026-12-08 took 203s, at 100 to 804 %.
 fast_limit = 350
 slow = "./gate.sh"
 slow_limit = 350
