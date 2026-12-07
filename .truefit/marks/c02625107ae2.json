@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every value `CONCEALED`. Rejected: a URL or a user name given on the command line is not secret by optokens' own rule, and hiding it makes the vault harder to read.",
+  "source": "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:20"
+}

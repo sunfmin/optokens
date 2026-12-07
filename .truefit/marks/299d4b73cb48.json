@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The section only, as before.",
+  "source": "docs/adr/0014-a-secrets-description-is-the-items-notes.md:14",
+  "why": "an option the record weighed (chosen or rejected), not a behaviour optokens promises; what was chosen is registered from the decision's own sentences"
+}

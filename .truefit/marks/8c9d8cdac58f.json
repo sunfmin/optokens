@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every host's Copy holds every Secret, and `get` and `env` answered any of them anywhere.",
+  "source": "docs/adr/0024-a-secret-may-be-limited-to-sites.md:7"
+}

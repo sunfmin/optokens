@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The token is `OP_SERVICE_ACCOUNT_TOKEN` when set, else `$XDG_CONFIG_HOME/optokens/token` (default `~/.config/optokens/token`). One function finds it, and every command calls it.",
+  "source": "docs/adr/0003-token-env-then-owner-only-file.md:5"
+}

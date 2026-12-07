@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Listen on every interface and check the client's address.",
+  "source": "docs/adr/0008-the-one-time-links-rules.md:27",
+  "why": "an option the ADR weighed and rejected, not what optokens does"
+}

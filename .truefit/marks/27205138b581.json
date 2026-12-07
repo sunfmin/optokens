@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Felix, 2026-11-26, in the control session: 「录入密钥只用一次性网页链接，所以在没有桌面的 Linux / macOS 服务器上也能直接用。」",
+  "source": "docs/adr/0007-a-person-enters-a-value-on-a-one-time-link.md:3",
+  "why": "the owner's words quoted as the decision's source; the promises they make are registered from the ADR's own sentences"
+}

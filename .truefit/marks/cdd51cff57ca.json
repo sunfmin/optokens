@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "1Password's item list shows the start of an item's notes under its title (`op item list` gives it as `additional_information`). With the Description in the section `optokens`, and the notes empty, the list showed titles only; Felix asked for the Description there (2026-11-27).",
+  "source": "docs/adr/0014-a-secrets-description-is-the-items-notes.md:5",
+  "why": "context: what 1Password, opcore or an earlier cut did, not a promise optokens makes"
+}

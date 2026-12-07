@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A Secret's values go in and out only over `op`'s stdin and stdout (JSON item templates), and the service account's token goes only in the child's environment.",
+  "source": "docs/adr/0002-reach-1password-through-op.md:7",
+  "why": "ADR 0015's undo note, its test arrangement and its lead sentence (kept by no-process-reaches-1password), and ADR 0002's superseded promises (decision record 15 holds them now)"
+}

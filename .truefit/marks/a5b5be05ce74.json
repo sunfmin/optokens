@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The certificate and key come from `tailscale cert --cert-file - --key-file -`, on its stdout, never through a file.",
+  "source": "docs/adr/0010-tls-through-rustls-and-graviola.md:5"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A staged write sees only what this host's Copy holds: a Secret another host made since its last Sync is created again by a staged `put`, and an untagged item of its title is not seen.",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:16",
+  "why": "a cost staging discloses to the reader (what a lost host or a stale Copy loses), not a guarantee optokens keeps"
+}

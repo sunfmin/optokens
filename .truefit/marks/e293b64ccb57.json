@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Follows slimfit's decision record 13 (owner, 2026-11-22: 「把所有的工具都变成 universal」「把公开的工具全部在 GitHub CI 上签」), which every public tool factorium cuts keeps.",
+  "source": "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:3",
+  "why": "the decision's source quoted (the owner's or a lead's words, or the record it follows); the promises it makes are registered from the record's own sentences"
+}

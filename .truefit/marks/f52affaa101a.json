@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Felix, 2026-11-26, in the control session: 「只走 1Password 服务账号。」",
+  "source": "docs/adr/0002-reach-1password-through-op.md:3",
+  "why": "the owner's words quoted as the decision's source; the promises they make are registered from the ADR's own sentences"
+}

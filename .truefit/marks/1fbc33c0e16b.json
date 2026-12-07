@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only the four macOS and Linux targets the first spec named.",
+  "source": "docs/adr/0004-five-platforms.md:9",
+  "why": "an option the ADR weighed and rejected, not what optokens does"
+}

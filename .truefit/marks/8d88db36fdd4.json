@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Changes reach 1Password and other hosts only at a push.",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:15"
+}

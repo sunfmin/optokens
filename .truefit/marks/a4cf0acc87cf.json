@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A Copy that never synced cannot take a write: it fails, as it cannot tell a new name from one another host made.",
+  "source": "docs/adr/0017-a-write-whose-sync-cannot-reach-1password-waits-too.md:22"
+}

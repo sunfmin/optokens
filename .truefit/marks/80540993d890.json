@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A service may hold a `.` (`name.com`), so the title alone does not say the name: the section `optokens` holds it, in the fields `service` and `account`, and reading takes the name from them, never by splitting the title.",
+  "source": "docs/adr/0013-a-vault-items-title-holds-no-slash.md:7"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`--now` on `put`, `mv` and `rm` syncs first and writes through, as decision record 20 has every write do: for a change another host needs right away.",
+  "source": "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:13"
+}

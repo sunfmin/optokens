@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Any other entry is refused, naming it and the `icacls` line that strips it (or `optokens init`, which writes the file with that DACL). Only the check differs by OS, behind one function.",
+  "source": "docs/adr/0003-token-env-then-owner-only-file.md:7"
+}

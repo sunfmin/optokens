@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`put` opens the path and refuses it, before reading anything, unless it is a pipe once links are followed (`/dev/fd/N`, on Linux `/proc/self/fd/N`). A file, a terminal or a missing path is `not_a_pipe`, a refusal that names the Label and never the path: after a mistaken `Label=$(command)` the path is the value.",
+  "source": "docs/adr/0012-several-generated-secrets-each-on-a-pipe-of-its-own.md:7"
+}

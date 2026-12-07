@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A wrong path answers 404 and a method other than GET or POST 405; a POST with an empty field answers the form again, 400, with \"Every field needs a value.\"",
+  "source": "docs/adr/0008-the-one-time-links-rules.md:17"
+}
