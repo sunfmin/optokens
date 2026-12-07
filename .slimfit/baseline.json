@@ -178,6 +178,12 @@
       "seconds": 0.655,
       "suite_seconds": 8.409,
       "reason": "Its time is ~30 real optokens processes against the stand-in Core, one per docs/budget.md row: each command being a new process (its first vault call after sign-in spending one read more) is what the table states; the rest (~0.15s) is one cargo metadata, the stable way to find the opcore source Cargo.lock pins, whose decision record 1 holds the costs"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::secrets::put_and_rm_wait_on_this_host_while_1password_cannot_be_reached",
+      "hash": "ba74ce2cf040ca77",
+      "reason": "None of its assertions map onto put_list_get_env_rm_a_profile: it checks writes kept pending on this host while the Core fails with a rate limit (pending:true, the stderr line, reads and list marks showing them, the push on the next sync keeping a Field another host changed, a permission refusal still failing). The other test runs on a reachable Core and never asserts pending. Folding them would put the failing-Core setup into the round-trip test and hide which behaviour broke."
     }
   ],
   "kept_files": [
@@ -220,6 +226,14 @@
       "commits_90d": 16,
       "commits_total": 16,
       "reason": "Deep already: five functions (template, read, candidates, unique, current) hide the whole vault layout — sections, ids, field types, old layouts (title <service>/<account>, description in the section), sort past ten, keeping other programs' tags/sections/fields — behind Name/Secret. Its pub constants are public only so the help derives the layout from them (cli.rs), one home per fact. Tests go through template/read/current only. The 90-day churn is the layout gaining features (Meta, Sites, notes, opcore) and mutant tests, each landing here because this is the layout's one home; splitting it would spread one concept."
+    },
+    {
+      "suite": "rust",
+      "file": "src/doctor.rs",
+      "prod_lines": 209,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "Already deep: one entry, doctor(&World) -> Value, hides PATH lookup, token/vault/site lookups, bounded tailscale runs and the macOS firewall verdict behind a single answer; the pure parsing lives in tailscale.rs and firewall.rs, and tests/doctor.rs drives only the binary through stand-ins. Its churn is features landing (firewall, --getappblocked, Sites, opcore), not a shallow seam. The one candidate cut, moving check_firewall's rule/team/signed verdict into firewall.rs, would add a seam and duplicate tests already covered end to end."
     }
   ],
   "kept_spans": [
@@ -248,6 +262,12 @@
       "metric": "uncovered_lines",
       "level": 34.0,
       "reason": "The rise came on 2026-11-27/28 with the product itself: the one-time link served over the tailnet (serve.rs), the 1Password Core in process (store.rs Backend), the item layout, accounts, doctor's firewall look and the stand-in Core the binary tests run against. It peaked at 57 and uncovered tasks have since brought it down to 34. What is left is lines that run only against the real host or the real program: building the real WASM Core (store.rs:348-351, already kept for that reason), the OS errors of metadata, spawn, TLS and certificate parsing, tailscale failing, the stand-in's own panic and miss arms, and single-line map_err closures. A fast test could only run these, not assert what they decide. Spans worth a test come back one at a time as uncovered tasks."
+    },
+    {
+      "suite": "rust",
+      "metric": "test_seconds",
+      "level": 10.254,
+      "reason": "The reference is the day-one skeleton (3 tests, 23 prod lines, 0.02s). The rise bought the product: 142 tests over 3881 prod lines, most of them binary tests that spawn optokens against the stand-in Core in process (the invariant: no process to reach 1Password, so the binary is tested whole). The level has sat at 8-10s since 2026-12-03 with no further rise. The slowest test, a_writes_undo_puts_the_world_back (2.5s), runs every reversible write, its undo through sh and a push, reading the whole world (list, each get, doctor) around each step; that is ~200 processes for 11 writes, each assertion needed. The next ones are a property over arbitrary values read back by sh (0.7s), the no-value-in-argv-or-temp-file invariant (0.7s) and docs/budget.md checked per command (0.7s): each costs what it checks. Slow tests worth cutting come back one at a time as slow-test tasks."
     }
   ],
   "measured": {
