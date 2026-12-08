@@ -221,7 +221,7 @@ check = ["test the_page_names_the_secret_and_has_an_input_per_asked_field, every
 name = "link-tailnet-only"
 says = "The link listens only on the tailnet address `tailscale ip` names that is on one of this host's interfaces; with no `tailscale` or no such address it stores nothing, and its refusal names what is missing."
 source = "docs/adr/0008-the-one-time-links-rules.md:21"
-check = ["test it_listens_on_the_tailnet_address_only_ipv4_first, without_tailscale_or_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing, without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read"]
+check = ["test it_listens_on_the_tailnet_address_only_ipv4_first, without_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing, without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read"]
 
 [[promise]]
 name = "link-https-or-http-with-why"

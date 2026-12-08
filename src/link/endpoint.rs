@@ -1,20 +1,17 @@
 //! Where a link listens and over which scheme, from what `tailscale` answered.
 
-use crate::doctor::{no_tailnet_address, tailscale_missing};
+use crate::doctor::no_tailnet_address;
 use crate::refusal::Refusal;
 use crate::tailscale;
 use std::net::IpAddr;
 
-/// What listens on the one tailnet address `tailscale ip` answered (`None`:
-/// no `tailscale`) that `bind` can bind, so is on this host, IPv4 first. Never
+/// What listens on the one tailnet address of `answer`, what `tailscale ip`
+/// printed, that `bind` can bind, so is on this host, IPv4 first. Never
 /// another interface's; with none, nothing is stored.
 pub fn listen_address<L>(
     mut bind: impl FnMut(IpAddr) -> Option<L>,
-    tailscale_ip: Option<&str>,
+    answer: &str,
 ) -> Result<L, Refusal> {
-    let Some(answer) = tailscale_ip else {
-        return Err(nothing_stored(tailscale_missing()));
-    };
     let mut tailnet: Vec<IpAddr> = tailscale::addresses(answer).collect();
     let Some(&first) = tailnet.first() else {
         return Err(nothing_stored(no_tailnet_address("it printed no address")));

@@ -111,9 +111,7 @@ fn enter(env: &Env, vault: &str, dry: bool) -> Result<String, Vec<Refusal>> {
             Err(faults)
         };
     }
-    let endpoint = Endpoint::open(std::env::var_os("PATH").as_deref())
-        .map_err(|r| faults.push(r))
-        .ok();
+    let endpoint = Endpoint::open().map_err(|r| faults.push(r)).ok();
     let (Some(endpoint), true) = (endpoint, faults.is_empty()) else {
         return Err(faults);
     };

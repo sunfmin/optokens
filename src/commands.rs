@@ -127,11 +127,10 @@ fn put_secret(
         && args.field_from_stdin.is_none()
         && args.field_from_pipe.is_empty()
         && asked.is_empty();
-    let path = std::env::var_os("PATH");
     let mut endpoint = None;
     let dry = args.dry_run.dry_run;
     if !dry && (!asked.is_empty() || (bare && !annotated)) {
-        match Endpoint::open(path.as_deref()) {
+        match Endpoint::open() {
             Ok(opened) => endpoint = Some(opened),
             Err(refusal) => faults.push(refusal),
         }
@@ -147,7 +146,7 @@ fn put_secret(
     let existing = found.as_ref().map(|f| &f.secret);
     let single = bare && (!annotated || existing.is_none());
     if !dry && single && endpoint.is_none() {
-        endpoint = Some(Endpoint::open(path.as_deref()).map_err(|r| vec![r])?);
+        endpoint = Some(Endpoint::open().map_err(|r| vec![r])?);
     }
     let mut put = Put {
         kind: args.kind,

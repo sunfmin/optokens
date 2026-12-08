@@ -13,7 +13,6 @@ use crate::tailscale;
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -43,11 +42,13 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
-    /// Binds the tailnet address `tailscale ip` names that is on this host,
-    /// IPv4 first; an address is on this host when it can be bound and its
-    /// port read back. Refused, naming what is missing, when there is none.
-    pub fn open(path: Option<&OsStr>) -> Result<Endpoint, Refusal> {
-        let Some(tailscale) = program::find(tailscale::PROGRAM, path) else {
+    /// Binds the tailnet address the `tailscale` on `PATH` names (`tailscale
+    /// ip`) that is on this host, IPv4 first; an address is on this host when
+    /// it can be bound and its port read back. Refused, naming what is
+    /// missing, when there is none.
+    pub fn open() -> Result<Endpoint, Refusal> {
+        let path = std::env::var_os("PATH");
+        let Some(tailscale) = program::find(tailscale::PROGRAM, path.as_deref()) else {
             return Err(link::nothing_stored(tailscale_missing()));
         };
         let answer = ask(&tailscale, tailscale::IP, ASK_BOUND)
@@ -58,7 +59,7 @@ impl Endpoint {
                 let address = listener.local_addr().ok()?;
                 Some((listener, address))
             },
-            Some(&answer),
+            &answer,
         )?;
         Ok(Endpoint {
             tailscale,

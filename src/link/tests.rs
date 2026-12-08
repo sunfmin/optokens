@@ -265,31 +265,30 @@ fn it_listens_on_the_tailnet_address_only_ipv4_first() {
     ];
     let answer = "100.64.0.7\nfd7a:115c::1\n";
     assert_eq!(
-        listen_address(on(&interfaces), Some(answer)),
+        listen_address(on(&interfaces), answer),
         Ok(ip("100.64.0.7"))
     );
     assert_eq!(
-        listen_address(on(&interfaces), Some("fd7a:115c::1\n100.64.0.7\n")),
+        listen_address(on(&interfaces), "fd7a:115c::1\n100.64.0.7\n"),
         Ok(ip("100.64.0.7"))
     );
     assert_eq!(
-        listen_address(on(&interfaces[..3]), Some(answer)),
+        listen_address(on(&interfaces[..3]), answer),
         Ok(ip("fd7a:115c::1"))
     );
 }
 
 #[test]
-fn without_tailscale_or_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing() {
+fn without_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing() {
     let interfaces = [ip("127.0.0.1"), ip("192.168.1.5")];
     let cases = [
-        (None, "`tailscale` is not on PATH", "install Tailscale"),
         (
-            Some(""),
+            "",
             "`tailscale ip`: it printed no address",
             "`tailscale up`",
         ),
         (
-            Some("100.64.0.7\n"),
+            "100.64.0.7\n",
             "the tailnet address 100.64.0.7 is on no interface",
             "userspace-networking",
         ),
