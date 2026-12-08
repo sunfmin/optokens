@@ -1,0 +1,23 @@
+{
+  "tree": "9ae5e441c464c1e3243fa9f588e59051cee445fe+d1fba762150c532c",
+  "picker": "codex:01a25658-c738-79c2-b2d7-901c8222091a:default",
+  "author": "claude-code:65b3b2cd-cdd9-5adb-be87-273d9f530f57:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "src/secret.rs:209:9: replace <impl std::fmt::Display for Name>::fmt -> std::fmt::Result with Ok(Default::default())",
+        "why": "The deleted undo assertion pinned `a/default` in the removal explanation, and the remaining undo checks may let an empty name pass if they only verify the resulting state.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "src/link/tests.rs:282: without_tailscale_or_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing",
+      "src/serve.rs:393: a_body_of_64_kib_is_read",
+      "src/undo.rs:213: answered_adds_the_fields_only_when_changed"
+    ]
+  },
+  "added_lines": 9
+}
