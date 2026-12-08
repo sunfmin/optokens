@@ -229,6 +229,12 @@
       "test": "optokens::bin/optokens::item::tests::the_name_is_read_from_the_section_never_split_from_the_title",
       "hash": "9e726726e81a47ec",
       "reason": "A dotted service whose title reads as another name's service.account, and service/account among the values being no name; the undo test has no dotted name and no such item"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::it_expires_at_exactly_ten_minutes_and_stores_nothing",
+      "hash": "b7b3a8fb692358b7",
+      "reason": "The expiry boundary to the nanosecond, the 410 and its text, and still gone long after; the other test checks escaping on a page served at t0 and never moves the clock"
     }
   ],
   "kept_files": [
