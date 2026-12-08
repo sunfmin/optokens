@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 3935,
-      "test_lines": 6058,
-      "tests": 143,
+      "prod_lines": 3929,
+      "test_lines": 6045,
+      "tests": 141,
       "failures": 0,
       "test_seconds": 0.007,
-      "covered_lines": 2664,
+      "covered_lines": 2661,
       "uncovered_lines": 0
     }
   },
@@ -133,12 +133,6 @@
     },
     {
       "suite": "rust",
-      "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
-      "hash": "8ef934ecf452bec7",
-      "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
-    },
-    {
-      "suite": "rust",
       "test": "optokens::bin/optokens::link::tests::the_page_names_the_secret_and_has_an_input_per_asked_field",
       "hash": "d5bd8208d62f19e9",
       "reason": "It checks the page's labels, escaping, input types, already-set Field and action; the other test checks the 400 re-ask; no assertion maps and the field sets differ"
@@ -241,6 +235,12 @@
       "test": "optokens::bin/optokens::account::tests::the_config_dir_is_xdg_config_home_else_dot_config_in_home",
       "hash": "f25b15b1693817eb",
       "reason": "The Unix rule (HOME/.config, its refusal's kind and fix); the other test checks Windows' rule (APPDATA) and its fault's text. Merged, one name would stand for two platforms' rules, and truefit.toml names this test alone as the check of the one token lookup"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
+      "hash": "b57ee9621521ba88",
+      "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
     }
   ],
   "kept_files": [
@@ -346,7 +346,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 32,
-      "test_seconds": 13.765
+      "test_seconds": 11.731
     }
   }
 }
