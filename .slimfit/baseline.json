@@ -235,6 +235,12 @@
       "test": "optokens::bin/optokens::link::tests::it_expires_at_exactly_ten_minutes_and_stores_nothing",
       "hash": "b7b3a8fb692358b7",
       "reason": "The expiry boundary to the nanosecond, the 410 and its text, and still gone long after; the other test checks escaping on a page served at t0 and never moves the clock"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::account::tests::the_config_dir_is_xdg_config_home_else_dot_config_in_home",
+      "hash": "f25b15b1693817eb",
+      "reason": "The Unix rule (HOME/.config, its refusal's kind and fix); the other test checks Windows' rule (APPDATA) and its fault's text. Merged, one name would stand for two platforms' rules, and truefit.toml names this test alone as the check of the one token lookup"
     }
   ],
   "kept_files": [
