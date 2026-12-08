@@ -211,6 +211,12 @@
       "test": "optokens::bin/optokens::undo::tests::mv_moves_back",
       "hash": "5d77344c06a8d454",
       "reason": "Pins the exact mv line for three pairs of accounts, with and without --now; the other test never moves from an account to the default one, and pushes after the undo, so a lost --now passes there. truefit.toml names it as a promise's check"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::serve::tests::a_head_buffered_exactly_at_its_limit_is_still_read_on",
+      "hash": "e584cac23a6f38d6",
+      "reason": "The only test of a head buffered exactly at HEAD_MAX being read on (> not >=); the body tests send a short head, and folding it in would hide which limit failed"
     }
   ],
   "kept_files": [
