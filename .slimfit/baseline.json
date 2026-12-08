@@ -299,6 +299,14 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Deep enough: token, vault, site and find hide where each is looked up (environment, XDG, HOME, APPDATA), the owner-only check on the opened file and every fault's fix; save and save_site hide the private directory and the whole-file replace. Callers never read or write the files themselves. The platform's access rules are already behind access.rs. save and save_site share make_private_dir and replace; what is left apart is their answers and fixes. Churn is features landing (Sites, undo, --dry-run) in the one home of the config directory."
+    },
+    {
+      "suite": "rust",
+      "file": "src/init.rs",
+      "prod_lines": 168,
+      "commits_90d": 15,
+      "commits_total": 15,
+      "reason": "Deep enough: one entry, init(env, args) -> Answer, hides the link that takes the token, the files written and the five ordered checks through the Store; nothing else calls into it but the manual's table and label. Its private functions are tested through the binary (tests/init.rs). Churn is each feature changing the Secret's shape, the Store or a write's answer, which the probe and the answer follow; a seam between enter, save and checks would only spread one command."
     }
   ],
   "kept_spans": [
