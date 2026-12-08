@@ -1,0 +1,33 @@
+{
+  "tip": "9ae5e441c464c1e3243fa9f588e59051cee445fe",
+  "from": "f81028c3e5a20f80a859296b616f696f3004ffc8",
+  "pool": 15,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/init.rs:96:5: replace enter -> Result<String, Vec<Refusal>> with Ok(\"xyzzy\".into())",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:148:13: replace && with || in put_secret",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:132:17: delete ! in put_secret",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/commands.rs:148:8: delete ! in put_secret",
+        "outcome": "killed"
+      },
+      {
+        "name": "src/link/endpoint.rs:15:5: replace listen_address -> Result<L, Refusal> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "src/commands.rs:132:44: replace && with || in put_secret",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
