@@ -217,6 +217,18 @@
       "test": "optokens::bin/optokens::serve::tests::a_head_buffered_exactly_at_its_limit_is_still_read_on",
       "hash": "e584cac23a6f38d6",
       "reason": "The only test of a head buffered exactly at HEAD_MAX being read on (> not >=); the body tests send a short head, and folding it in would hide which limit failed"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_put_over_an_item_keeps_the_tags_sections_and_fields_optokens_does_not_own",
+      "hash": "75ef853d28ccd8a1",
+      "reason": "Another program's tags, section and field are read past and kept by a put; the other test's item has none of them, and asserts the opposite of its own old field: rewritten, not kept"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_name_is_read_from_the_section_never_split_from_the_title",
+      "hash": "9e726726e81a47ec",
+      "reason": "A dotted service whose title reads as another name's service.account, and service/account among the values being no name; the undo test has no dotted name and no such item"
     }
   ],
   "kept_files": [
