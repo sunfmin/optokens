@@ -2108,7 +2108,7 @@ fn world(host: &Host) -> Value {
     json!({
         "list": list,
         "gets": gets,
-        "doctor_site": run(host, &["doctor"]).json()["found"]["site"],
+        "site": std::fs::read_to_string(host.config().join("site")).ok(),
     })
 }
 
