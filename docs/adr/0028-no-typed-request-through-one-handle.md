@@ -11,4 +11,6 @@ No sibling Rust CLI on this host (docfit, slimfit, truefit, stablehand, factoriu
 - A serde `Request` and `Answer` for every command and one `handle`, per agent-cli; doctor would still find it, as the `Request` would be in no pure crate until 0006 and 0027 are undone.
 - The siblings' way, `Cmd` matched in `src/cli.rs` to a function each: chosen.
 
+The departure silences all of `handle`: should optokens take `serve` or `operators`, also a `Request` that wraps untyped JSON, a command line built from a request, and an `Operated` on another type than `Request`.
+
 Undo: undo 0027 (and 0006), define `Request` and `Answer` in the pure crate, run every command through `handle`, and drop the `[[departure]]` from `agent-cli.toml`.
