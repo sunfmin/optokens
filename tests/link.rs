@@ -289,6 +289,10 @@ fn without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read() {
         put.json()["error"][0]["fault"],
         "no one-time link can be served, so nothing is stored: `tailscale` is not on PATH"
     );
+    assert_eq!(
+        put.json()["error"][0]["fix"],
+        "install Tailscale (https://tailscale.com/download) and put `tailscale` on PATH"
+    );
     assert_eq!(missing.calls(), Value::Null);
 
     let down = Host::new(&["tailscale"], json!({ "tailscale": { "ip": [] } }));

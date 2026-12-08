@@ -13,7 +13,6 @@ use crate::tailscale;
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -43,11 +42,13 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
-    /// Binds the tailnet address `tailscale ip` names that is on this host,
-    /// IPv4 first; an address is on this host when it can be bound and its
-    /// port read back. Refused, naming what is missing, when there is none.
-    pub fn open(path: Option<&OsStr>) -> Result<Endpoint, Refusal> {
-        let Some(tailscale) = program::find(tailscale::PROGRAM, path) else {
+    /// Binds the tailnet address the `tailscale` on `PATH` names (`tailscale
+    /// ip`) that is on this host, IPv4 first; an address is on this host when
+    /// it can be bound and its port read back. Refused, naming what is
+    /// missing, when there is none.
+    pub fn open() -> Result<Endpoint, Refusal> {
+        let path = std::env::var_os("PATH");
+        let Some(tailscale) = program::find(tailscale::PROGRAM, path.as_deref()) else {
             return Err(link::nothing_stored(tailscale_missing()));
         };
         let answer = ask(&tailscale, tailscale::IP, ASK_BOUND)
@@ -58,7 +59,7 @@ impl Endpoint {
                 let address = listener.local_addr().ok()?;
                 Some((listener, address))
             },
-            Some(&answer),
+            &answer,
         )?;
         Ok(Endpoint {
             tailscale,
@@ -379,22 +380,16 @@ mod tests {
 
     #[test]
     fn a_body_up_to_its_limit_is_read_whole_across_reads_and_one_past_is_refused() {
-        let body = vec![b'v'; BODY_MAX];
-        let (method, target, read) = read_request(&mut Conn::new(post(BODY_MAX, &body))).unwrap();
+        // The limit written out, not derived from BODY_MAX, so any other limit fails here.
+        let limit = 64 * 1024;
+        let body = vec![b'v'; limit];
+        let (method, target, read) = read_request(&mut Conn::new(post(limit, &body))).unwrap();
         assert_eq!((method.as_str(), target.as_str()), ("POST", "/x"));
         assert_eq!(read, body);
-        let over = post(BODY_MAX + 1, &[b'v'; BODY_MAX + 1]);
+        let over = post(limit + 1, &vec![b'v'; limit + 1]);
         assert_eq!(read_request(&mut Conn::new(over)), Err(413));
         let short = post(10, b"abc");
         assert_eq!(read_request(&mut Conn::new(short)), Err(400));
-    }
-
-    #[test]
-    fn a_body_of_64_kib_is_read() {
-        // The limit written out, not derived from BODY_MAX, so a smaller limit fails here.
-        let body = vec![b'v'; 64 * 1024];
-        let (_, _, read) = read_request(&mut Conn::new(post(body.len(), &body))).unwrap();
-        assert_eq!(read.len(), 64 * 1024);
     }
 
     #[test]

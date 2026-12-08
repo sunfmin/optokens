@@ -7,6 +7,7 @@ mod common;
 
 use common::{FIRST_SYNC, Host, Ran, SYNC, first_synced, meta, stored, synced, value};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 const TOKEN: (&str, &str) = ("OP_SERVICE_ACCOUNT_TOKEN", "ops_test_token");
 /// A year, in seconds: how old a Copy long synced is made.
@@ -2108,14 +2109,16 @@ fn world(host: &Host) -> Value {
     json!({
         "list": list,
         "gets": gets,
-        "doctor_site": run(host, &["doctor"]).json()["found"]["site"],
+        "site": std::fs::read_to_string(host.config().join("site")).ok(),
     })
 }
 
 /// `write` with `--dry-run`: what it answers, once it is seen to change
-/// nothing (the world, what is staged) and to reach no 1Password.
+/// nothing (no byte of the config directory, which holds the Copy, what is
+/// staged and the Site) and to reach no 1Password, so nothing of the vault.
 fn dry_run(host: &Host, write: &[&str]) -> Value {
-    let before = (world(host), run(host, &["status"]).json());
+    let files = || host.config_files().into_iter().collect::<BTreeMap<_, _>>();
+    let before = files();
     calls(host);
     let ran = run(host, &[write, &["--dry-run"]].concat());
     assert_eq!(
@@ -2124,8 +2127,7 @@ fn dry_run(host: &Host, write: &[&str]) -> Value {
         ran.stdout, ran.stderr
     );
     assert_eq!(calls(host), Vec::<String>::new(), "{write:?} --dry-run");
-    let after = (world(host), run(host, &["status"]).json());
-    assert_eq!(after, before, "{write:?} --dry-run");
+    assert!(files() == before, "{write:?} --dry-run wrote a file");
     ran.json()
 }
 

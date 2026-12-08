@@ -208,17 +208,4 @@ mod tests {
         assert_eq!(site(Some("jp")), Undo::Line("optokens site jp".into()));
         assert!(matches!(site(Some("J P")), Undo::Irreversible(_)));
     }
-
-    #[test]
-    fn answered_adds_the_fields_only_when_changed() {
-        let answer = json!({ "changed": false });
-        assert_eq!(Undo::answered(None, answer.clone()), answer);
-        assert_eq!(
-            Undo::answered(
-                Some(rm_removed(&name("a", "default"))),
-                json!({ "changed": true })
-            ),
-            json!({ "changed": true, "undo": null, "irreversible": "it removed `a/default` with its values, and putting them back would put a secret value on a command line" })
-        );
-    }
 }

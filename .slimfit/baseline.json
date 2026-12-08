@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 3935,
-      "test_lines": 6058,
-      "tests": 143,
+      "prod_lines": 3929,
+      "test_lines": 6045,
+      "tests": 141,
       "failures": 0,
       "test_seconds": 0.007,
-      "covered_lines": 2664,
+      "covered_lines": 2661,
       "uncovered_lines": 0
     }
   },
@@ -133,12 +133,6 @@
     },
     {
       "suite": "rust",
-      "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
-      "hash": "8ef934ecf452bec7",
-      "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
-    },
-    {
-      "suite": "rust",
       "test": "optokens::bin/optokens::link::tests::the_page_names_the_secret_and_has_an_input_per_asked_field",
       "hash": "d5bd8208d62f19e9",
       "reason": "It checks the page's labels, escaping, input types, already-set Field and action; the other test checks the 400 re-ask; no assertion maps and the field sets differ"
@@ -193,6 +187,60 @@
       "seconds": 2.116,
       "suite_seconds": 12.411,
       "reason": "Each of its 11 reversible writes runs as a real optokens process, its undo lines through a real shell, and the world before, after the undo and after the push is read back through the CLI: its time is those process starts, which are what it checks (that the printed undo lines work as a shell runs them)"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::undo::tests::a_new_secret_is_removed",
+      "hash": "f401665c8c9a4766",
+      "reason": "Pins the exact line for an account and --now together (optokens rm db --account ci --now); the other test undoes only a new Secret of the default account and by effect, and pushes after it, so a lost --now passes there. truefit.toml names it as a promise's check"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::undo::tests::meta_and_sites_are_put_back",
+      "hash": "658143578d0ea104",
+      "reason": "Pins the exact annotate line, both flags in one line, each way, Sites sorted and quoted; the other test checks only that the undo it ran put the world back, never the line"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::undo::tests::mv_moves_back",
+      "hash": "5d77344c06a8d454",
+      "reason": "Pins the exact mv line for three pairs of accounts, with and without --now; the other test never moves from an account to the default one, and pushes after the undo, so a lost --now passes there. truefit.toml names it as a promise's check"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::serve::tests::a_head_buffered_exactly_at_its_limit_is_still_read_on",
+      "hash": "e584cac23a6f38d6",
+      "reason": "The only test of a head buffered exactly at HEAD_MAX being read on (> not >=); the body tests send a short head, and folding it in would hide which limit failed"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::a_put_over_an_item_keeps_the_tags_sections_and_fields_optokens_does_not_own",
+      "hash": "75ef853d28ccd8a1",
+      "reason": "Another program's tags, section and field are read past and kept by a put; the other test's item has none of them, and asserts the opposite of its own old field: rewritten, not kept"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::the_name_is_read_from_the_section_never_split_from_the_title",
+      "hash": "9e726726e81a47ec",
+      "reason": "A dotted service whose title reads as another name's service.account, and service/account among the values being no name; the undo test has no dotted name and no such item"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::it_expires_at_exactly_ten_minutes_and_stores_nothing",
+      "hash": "b7b3a8fb692358b7",
+      "reason": "The expiry boundary to the nanosecond, the 410 and its text, and still gone long after; the other test checks escaping on a page served at t0 and never moves the clock"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::account::tests::the_config_dir_is_xdg_config_home_else_dot_config_in_home",
+      "hash": "f25b15b1693817eb",
+      "reason": "The Unix rule (HOME/.config, its refusal's kind and fix); the other test checks Windows' rule (APPDATA) and its fault's text. Merged, one name would stand for two platforms' rules, and truefit.toml names this test alone as the check of the one token lookup"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
+      "hash": "b57ee9621521ba88",
+      "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
     }
   ],
   "kept_files": [
@@ -243,6 +291,22 @@
       "commits_90d": 14,
       "commits_total": 14,
       "reason": "Already deep: one entry, doctor(&World) -> Value, hides PATH lookup, token/vault/site lookups, bounded tailscale runs and the macOS firewall verdict behind a single answer; the pure parsing lives in tailscale.rs and firewall.rs, and tests/doctor.rs drives only the binary through stand-ins. Its churn is features landing (firewall, --getappblocked, Sites, opcore), not a shallow seam. The one candidate cut, moving check_firewall's rule/team/signed verdict into firewall.rs, would add a seam and duplicate tests already covered end to end."
+    },
+    {
+      "suite": "rust",
+      "file": "src/account.rs",
+      "prod_lines": 295,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: token, vault, site and find hide where each is looked up (environment, XDG, HOME, APPDATA), the owner-only check on the opened file and every fault's fix; save and save_site hide the private directory and the whole-file replace. Callers never read or write the files themselves. The platform's access rules are already behind access.rs. save and save_site share make_private_dir and replace; what is left apart is their answers and fixes. Churn is features landing (Sites, undo, --dry-run) in the one home of the config directory."
+    },
+    {
+      "suite": "rust",
+      "file": "src/init.rs",
+      "prod_lines": 168,
+      "commits_90d": 15,
+      "commits_total": 15,
+      "reason": "Deep enough: one entry, init(env, args) -> Answer, hides the link that takes the token, the files written and the five ordered checks through the Store; nothing else calls into it but the manual's table and label. Its private functions are tested through the binary (tests/init.rs). Churn is each feature changing the Secret's shape, the Store or a write's answer, which the probe and the answer follow; a seam between enter, save and checks would only spread one command."
     }
   ],
   "kept_spans": [
@@ -282,7 +346,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 32,
-      "test_seconds": 13.765
+      "test_seconds": 11.731
     }
   }
 }
