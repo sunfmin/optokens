@@ -313,6 +313,14 @@
       "commits_90d": 15,
       "commits_total": 15,
       "reason": "Deep enough: one entry, init(env, args) -> Answer, hides the link that takes the token, the files written and the five ordered checks through the Store; nothing else calls into it but the manual's table and label. Its private functions are tested through the binary (tests/init.rs). Churn is each feature changing the Secret's shape, the Store or a write's answer, which the probe and the answer follow; a seam between enter, save and checks would only spread one command."
+    },
+    {
+      "suite": "rust",
+      "file": "src/serve.rs",
+      "prod_lines": 263,
+      "commits_90d": 13,
+      "commits_total": 13,
+      "reason": "Already deep: Endpoint has two methods, open() (finds tailscale, asks its address, binds it, refusing as tailscale_missing/no_tailnet_address/no interface) and serve() (makes the fresh link, picks HTTPS or HTTP with why, prints it, answers each connection on its own thread until the one submission or expiry), hiding TLS from tailscale cert, the HTTP request reader with its bounds, and the threads. Every decision (scheme, listen address, request handling) is already pure in link::, tested there; what is left is the effect layer. Its churn was features and earlier deepening (optokens#68, #72, #195 moved the link and tailscale lookup behind this seam); splitting it further would spread one effect over modules for no leverage."
     }
   ],
   "kept_spans": [
