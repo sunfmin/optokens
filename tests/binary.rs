@@ -101,3 +101,36 @@ fn put_help_says_what_the_link_serves_where_for_how_long_and_what_it_answers() {
         "the test's lifetime is not in the manual"
     );
 }
+
+/// `help build` names each departure `agent-cli.toml` declares, with its decision record,
+/// so an agent learns how optokens is built without reading the repository.
+#[test]
+fn help_build_names_every_declared_departure() {
+    let (code, help, _) = optokens(&["help", "build"]);
+    assert_eq!(code, 0, "{help}");
+    let tool =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/agent-cli.toml")).unwrap();
+    let value = |line: &str, key: &str| {
+        line.strip_prefix(key)
+            .map(|rest| rest.trim().trim_matches('"').to_string())
+    };
+    let rules: Vec<String> = tool.lines().filter_map(|l| value(l, "rule = ")).collect();
+    let adrs: Vec<String> = tool.lines().filter_map(|l| value(l, "adr = ")).collect();
+    assert!(!rules.is_empty() && rules.len() == adrs.len(), "{tool}");
+    for (rule, adr) in rules.iter().zip(&adrs) {
+        assert!(
+            help.contains(&format!("`{rule}`")),
+            "help build lacks {rule}: {help}"
+        );
+        assert!(
+            help.contains(adr.as_str()),
+            "help build lacks {adr}: {help}"
+        );
+    }
+    let named = help.matches("`docs/adr/").count();
+    assert_eq!(
+        named,
+        adrs.len(),
+        "help build names a departure agent-cli.toml does not: {help}"
+    );
+}

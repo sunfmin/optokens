@@ -565,10 +565,34 @@ struct AccountTopic;
 #[topic(name = "secrets")]
 struct SecretsTopic;
 
+/// How optokens is built against agent-cli's rules for a Rust CLI (`agent-cli help all`), and where it departs from them: read this before taking optokens as a precedent for a tool of your own.
+///
+/// ## Made by hand
+///
+/// optokens was made by hand before `agent-cli new`: its `agent-cli.toml` names no skeleton and no capability (`with = []`: no `serve`, no store, no `operators`), and declares `release = true`, released on every platform. `agent-cli doctor` reads it from the repository alone, and `agent-cli upgrade` writes nothing for it.
+///
+/// ## Its departures
+///
+/// Each is a `[[departure]]` of `agent-cli.toml`, decided in the record it names:
+///
+/// - `flux`: no crate is checked by Flux; unit tests and proptest check the pure code. `docs/adr/0006-no-flux.md`.
+/// - `crates`: one crate, its modules in `src/`, not a pure crate, an `optokens-service` effect crate and a one-line binary. `docs/adr/0027-one-crate-not-the-crates-split.md`.
+/// - `handle`: no serde `Request` through one `handle`; clap parses each command into `Cmd`, and `run` in `src/cli.rs` matches it to a function of `src/commands.rs`. It serves no HTTP API that would share a `Request`. `docs/adr/0028-no-typed-request-through-one-handle.md`.
+///
+/// Each record gives as its reason that no sibling Rust CLI on this host kept the rule when it was decided (2026-12-07). That reason dates: docfit, slimfit and stablehand have since split into a Flux-checked `-core` and a `-service` crate. These are optokens' departures, kept for a tool with no server; they are no precedent for another tool, whose own departure is decided by its own record (`agent-cli help alignment`).
+///
+/// ## Undo
+///
+/// Each record ends with its undo: make the change it names, then drop the `[[departure]]` from `agent-cli.toml`. `handle` waits on `crates` and `flux`: its `Request` needs a pure crate.
+#[derive(Topic)]
+#[topic(name = "build")]
+struct BuildTopic;
+
 pub(crate) fn help() -> Help {
     Help::new(<Cli as clap::CommandFactory>::command())
         .topic::<AccountTopic>()
         .topic::<SecretsTopic>()
+        .topic::<BuildTopic>()
         .table::<account::Fault>("account")
         .table::<Finding>("doctor")
         .table::<secret::Fault>("secret")
