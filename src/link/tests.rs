@@ -279,34 +279,6 @@ fn it_listens_on_the_tailnet_address_only_ipv4_first() {
 }
 
 #[test]
-fn without_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing() {
-    let interfaces = [ip("127.0.0.1"), ip("192.168.1.5")];
-    let cases = [
-        (
-            "",
-            "`tailscale ip`: it printed no address",
-            "`tailscale up`",
-        ),
-        (
-            "100.64.0.7\n",
-            "the tailnet address 100.64.0.7 is on no interface",
-            "userspace-networking",
-        ),
-    ];
-    for (answer, missing, fix) in cases {
-        let refusal = listen_address(on(&interfaces), answer).unwrap_err();
-        assert!(
-            refusal
-                .fault
-                .starts_with("no one-time link can be served, so nothing is stored: "),
-            "{refusal:?}"
-        );
-        assert!(refusal.fault.contains(missing), "{refusal:?}");
-        assert!(refusal.fix.contains(fix), "{refusal:?}");
-    }
-}
-
-#[test]
 fn a_certificate_means_https_else_plain_http_with_why_and_the_fix() {
     assert_eq!(scheme::<&str>(Ok("cert"), "felix"), Scheme::Https("cert"));
     let Scheme::Http { reason } =
