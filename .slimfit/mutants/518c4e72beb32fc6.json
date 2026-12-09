@@ -1,0 +1,7 @@
+{
+  "tree": "1ad3dcd7bb8ff257c6292dc607fb16482ee45dd9+d1fba762150c532c",
+  "picker": "codex:01a25ac5-fbee-7ed1-9495-5ea1351b3fe2:default",
+  "author": "claude-code:c17f5de6-8949-54bd-bb4c-1b2c28e836a4:opus",
+  "none": "The sole mutant replaces the entire help builder, and the new binary test requires `help build` to succeed and show every declared departure and its ADR.",
+  "added_lines": 4
+}
