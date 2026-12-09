@@ -241,6 +241,12 @@
       "test": "optokens::bin/optokens::link::tests::it_listens_on_the_tailnet_address_only_ipv4_first",
       "hash": "b57ee9621521ba88",
       "reason": "It checks the success path (IPv4 first, IPv6 fallback) on interfaces the other test lacks; the other checks only refusals, folding would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::standin::tests::a_put_answers_the_item_one_version_on",
+      "hash": "e1381ae3f412ee88",
+      "reason": "Its assertions do not map: it checks the stand-in Core's own ItemsPut answer (the version one on, updatedAt t<version>, the vault keeping the Put), which no test of the binary asserts; it was written to kill the stand-in's version-bump mutant (075ec46), and a unit test of src/standin.rs cannot be folded into tests/secrets.rs, which runs the binary"
     }
   ],
   "kept_files": [
