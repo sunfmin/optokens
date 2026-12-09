@@ -1,0 +1,13 @@
+{
+  "tip": "1ad3dcd7bb8ff257c6292dc607fb16482ee45dd9",
+  "from": "e0bcb0daf4b808ce3fec8044f55a2f1b322f4818",
+  "pool": 1,
+  "drawn": {
+    "rust": [
+      {
+        "name": "src/cli.rs:592:5: replace help -> Help with Default::default()",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
