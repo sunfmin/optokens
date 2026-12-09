@@ -1,0 +1,12 @@
+{
+  "tree": "58e59c07124e1df498e70d1f09b69c4e0cff6ba3+d1fba762150c532c",
+  "picker": "codex:01a25b6f-a5af-7963-971b-4152f4382e9a:default",
+  "author": "claude-code:b416d38e-7e66-59d5-9b5b-7e14e6e67acb:opus",
+  "none": "The surviving CLI test checks both refusal kinds, exact fault and fix text, and zero vault calls. An empty address iterator would make the off-interface case produce the no-address fault.",
+  "removed_tests": {
+    "rust": [
+      "src/link/tests.rs:282: without_a_tailnet_address_nothing_is_stored_and_it_says_what_is_missing"
+    ]
+  },
+  "added_lines": 0
+}
