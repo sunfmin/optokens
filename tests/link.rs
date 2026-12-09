@@ -298,6 +298,10 @@ fn without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read() {
     let down = Host::new(&["tailscale"], json!({ "tailscale": { "ip": [] } }));
     let bare = get(&down, &["put", "db"]);
     assert_eq!(kinds(&bare.json()), ["no_tailnet_address"]);
+    assert_eq!(
+        bare.json()["error"][0]["fault"],
+        "no one-time link can be served, so nothing is stored: `tailscale ip`: it printed no address"
+    );
     assert_eq!(bare.json()["error"][0]["fix"], "run `tailscale up`");
 
     // An address of the tailnet that is on no interface of this host.
@@ -310,6 +314,10 @@ fn without_a_tailnet_nothing_is_stored_and_the_vault_is_not_read() {
     assert_eq!(
         put.json()["error"][0]["fault"],
         "no one-time link can be served, so nothing is stored: the tailnet address 192.0.2.7 is on no interface of this host"
+    );
+    assert_eq!(
+        put.json()["error"][0]["fix"],
+        "run tailscaled with its TUN device, not `--tun=userspace-networking`"
     );
     for host in [&down, &elsewhere] {
         assert!(host.core_calls().is_empty(), "{}", host.calls());
