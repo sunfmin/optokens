@@ -321,6 +321,14 @@
       "commits_90d": 13,
       "commits_total": 13,
       "reason": "Already deep: Endpoint has two methods, open() (finds tailscale, asks its address, binds it, refusing as tailscale_missing/no_tailnet_address/no interface) and serve() (makes the fresh link, picks HTTPS or HTTP with why, prints it, answers each connection on its own thread until the one submission or expiry), hiding TLS from tailscale cert, the HTTP request reader with its bounds, and the threads. Every decision (scheme, listen address, request handling) is already pure in link::, tested there; what is left is the effect layer. Its churn was features and earlier deepening (optokens#68, #72, #195 moved the link and tailscale lookup behind this seam); splitting it further would spread one effect over modules for no leverage."
+    },
+    {
+      "suite": "rust",
+      "file": "src/standin.rs",
+      "prod_lines": 253,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Already deep: an adapter at opcore's Core seam, one type (Standin, impl Core) and the STATE variable; behind them it answers every Core call the binary makes (items, vaults, sign-in, failures by method, garbled writes, hangs, releases, the ps/TMPDIR watch, the call log) on a vault kept in a state file. The binary uses it only through the Core trait, as it does the real Core, and truefit contract holds it to opcore's stand-in. Its churn is new Core behaviour the tests need (Budget, watch, version bump), which belongs in this one place; splitting the answer table by method would spread one fake over modules for no leverage."
     }
   ],
   "kept_spans": [
