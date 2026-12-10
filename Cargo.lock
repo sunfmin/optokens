@@ -401,13 +401,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "factum"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/factum?rev=d231a496e888fd229541e9ef60bc7f5aa955a993#d231a496e888fd229541e9ef60bc7f5aa955a993"
+source = "git+https://github.com/sunfmin/factum?rev=10f1d404026324725b79c9d0e0e2068cd76f2d35#10f1d404026324725b79c9d0e0e2068cd76f2d35"
 dependencies = [
  "factum-core",
  "factum-store",
@@ -419,7 +419,7 @@ dependencies = [
 [[package]]
 name = "factum-core"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/factum?rev=d231a496e888fd229541e9ef60bc7f5aa955a993#d231a496e888fd229541e9ef60bc7f5aa955a993"
+source = "git+https://github.com/sunfmin/factum?rev=10f1d404026324725b79c9d0e0e2068cd76f2d35#10f1d404026324725b79c9d0e0e2068cd76f2d35"
 dependencies = [
  "serde",
  "serde_json",
@@ -429,7 +429,7 @@ dependencies = [
 [[package]]
 name = "factum-sealed"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/factum?rev=d231a496e888fd229541e9ef60bc7f5aa955a993#d231a496e888fd229541e9ef60bc7f5aa955a993"
+source = "git+https://github.com/sunfmin/factum?rev=10f1d404026324725b79c9d0e0e2068cd76f2d35#10f1d404026324725b79c9d0e0e2068cd76f2d35"
 dependencies = [
  "chacha20poly1305 0.10.1",
  "factum-core",
@@ -442,7 +442,7 @@ dependencies = [
 [[package]]
 name = "factum-store"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/factum?rev=d231a496e888fd229541e9ef60bc7f5aa955a993#d231a496e888fd229541e9ef60bc7f5aa955a993"
+source = "git+https://github.com/sunfmin/factum?rev=10f1d404026324725b79c9d0e0e2068cd76f2d35#10f1d404026324725b79c9d0e0e2068cd76f2d35"
 dependencies = [
  "factum-core",
  "serde",
@@ -752,7 +752,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 [[package]]
 name = "opcore"
 version = "0.1.0"
-source = "git+https://github.com/sunfmin/opcore?rev=d51274c30c17b60d1b549bbbdaf7dbbe1fab8e3b#d51274c30c17b60d1b549bbbdaf7dbbe1fab8e3b"
+source = "git+https://github.com/sunfmin/opcore?rev=5f841482678b30e35c7231c9cbc1e39d94aed84a#5f841482678b30e35c7231c9cbc1e39d94aed84a"
 dependencies = [
  "chacha20poly1305 0.11.0",
  "factum",
@@ -951,7 +951,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1147,7 +1147,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
