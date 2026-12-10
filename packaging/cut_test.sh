@@ -1,7 +1,8 @@
 #!/bin/sh
 # release.sh cut, with a stand-in for each program it builds, signs and
 # publishes with: which of the tap's runs it runs again, what it says of a red
-# one, and what it undoes. Nothing is fetched, built or published.
+# one, what it undoes, and that the tap's release serves the archives before
+# the tap's run. Nothing is fetched, built or published.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -27,7 +28,9 @@ stand_in() {
 }
 
 # gh answers as GitHub does and applies --jq with jq. $GH/plan names how each
-# dispatched run goes, a line a run, the last line again for every run after:
+# dispatched run goes, a line a run, the last line again for every run after;
+# $GH/release how the tap's release is before the cut, `draft` or `published`
+# (no file: not there); an archive named in $GH/lost is never served:
 #   ok      its step runs, and it ends green 195s after its dispatch
 #   red     its step fails, 60s after
 #   lost    GitHub gives it no runner, and fails it 903s after, as it does
@@ -59,7 +62,32 @@ of() {
     [ $((now - at)) -ge "$ends" ] || status=queued conclusion=
 }
 case "$1 $2" in
-"release view" | "release upload" | "run cancel") ;;
+"release view")
+    [ -f "$GH/release" ] || {
+        echo "release not found" >&2
+        exit 1
+    }
+    if [ "$(cat "$GH/release")" = draft ]; then d=true; else d=false; fi
+    echo "{\"isDraft\": $d}" | answer
+    ;;
+# What the release holds, in $GH/assets: a draft's too, served only once it is
+# published.
+"release create" | "release upload")
+    [ "$2" = upload ] || [ ! -f "$GH/release" ] || {
+        echo "a release with the same tag name already exists" >&2
+        exit 1
+    }
+    [ -f "$GH/release" ] || echo published >"$GH/release"
+    mkdir -p "$GH/assets"
+    for a in "$@"; do
+        [ -f "$a" ] || continue
+        grep -qxF "$(basename "$a")" "$GH/lost" 2>/dev/null || cp "$a" "$GH/assets/"
+    done
+    ;;
+"release edit")
+    case " $* " in *" --draft=false "*) echo published >"$GH/release" ;; esac
+    ;;
+"run cancel") ;;
 "workflow run")
     n=$(($(echo "$runs" | grep -c .) + 1))
     kind=$(sed -n "${n}p" "$GH/plan")
@@ -151,10 +179,21 @@ case "$2" in
 *) echo "Mach-O universal binary" ;;
 esac
 MOCK
-# Every download is the published macOS archive, signed.
+# A download from the tap's release is its archive once it is published, as
+# GitHub serves it; any other, the published macOS archive, signed.
 stand_in curl <<'MOCK'
 while [ "$1" != -o ]; do shift; done
-cp "$GH/macos.tar.gz" "$2"
+case "$3" in
+*/releases/download/optokens-v1.2.3/*)
+    a=$GH/assets/$(basename "$3")
+    [ "$(cat "$GH/release" 2>/dev/null)" = published ] && [ -f "$a" ] || {
+        echo "curl: (22) The requested URL returned error: 404" >&2
+        exit 22
+    }
+    cp "$a" "$2"
+    ;;
+*) cp "$GH/macos.tar.gz" "$2" ;;
+esac
 MOCK
 stand_in codesign <<'MOCK'
 [ "$1" = -dv ] || exit 0
@@ -180,7 +219,9 @@ git -C "$repo" commit --quiet -m seed
 git -C "$repo" remote add origin "$tmp/origin.git"
 
 # cut_as <RELEASE_WAIT_LIMIT, or nothing for the default> <kind of run>...:
-# `release.sh cut v1.2.3`, its runs going as the kinds say, polled each minute.
+# `release.sh cut v1.2.3`, its runs going as the kinds say, polled each minute,
+# the tap's release as $RELEASE says (draft, published, or nothing: not
+# there), the archive $LOST names never served.
 GH=$tmp/gh
 cut_as() {
     wait=$1
@@ -189,6 +230,8 @@ cut_as() {
     mkdir -p "$GH/runs"
     echo 1000 >"$GH/clock"
     printf '%s\n' "$@" >"$GH/plan"
+    [ -z "${RELEASE:-}" ] || echo "$RELEASE" >"$GH/release"
+    [ -z "${LOST:-}" ] || echo "$LOST" >"$GH/lost"
     echo macos >"$GH/optokens"
     tar -czf "$GH/macos.tar.gz" -C "$GH" optokens
     git init --quiet --bare -b main "$GH/bucket.git"
@@ -217,7 +260,8 @@ undone() {
 cut_as '' lost lost ok || fail "the cut failed though its third run was to be green"
 logged 3 '^gh workflow run ' "dispatches after two lost runs"
 logged 5 '^cargo ' "builds, one a target"
-logged 1 '^gh release upload ' "uploads of the archives"
+logged 0 '^gh release upload ' "uploads to a release not there"
+logged 1 '^gh release create ' "releases made"
 logged 0 '^gh run cancel ' "cancelled runs"
 undone
 [ "$(grep -c 'The job was not acquired by Runner of type hosted' "$tmp/out")" = 2 ] ||
@@ -257,4 +301,25 @@ logged 1 '^gh workflow run ' "dispatches with the limit up"
 logged 0 '^gh run cancel ' "cancels of a run that has ended"
 undone
 said "ended 'completed failure'; GitHub gave no runner to run 1$" "why it gave up"
+
+# A release a failed try left there as a draft takes the archives again and is
+# published before the tap's run is dispatched; one there published is left
+# published.
+RELEASE=draft cut_as '' ok || fail "the cut failed on a release left as a draft"
+logged 1 '^gh release upload .* --clobber ' "uploads to the draft"
+logged 0 '^gh release create ' "releases made over the draft"
+logged 1 '^gh release edit optokens-v1.2.3 -R sunfmin/homebrew-tap --draft=false$' "publishes of the draft"
+[ "$(grep -n '^gh release edit ' "$tmp/log" | cut -d: -f1)" -lt "$(grep -n '^gh workflow run ' "$tmp/log" | cut -d: -f1)" ] ||
+    fail "the draft was not published before the tap's run was dispatched"
+RELEASE=published cut_as '' ok || fail "the cut failed on a release already published"
+logged 1 '^gh release upload .* --clobber ' "uploads to the published release"
+logged 0 '^gh release edit ' "edits of a release already published"
+[ "$(cat "$GH/release")" = published ] || fail "the published release did not stay published"
+
+# An archive the tap's release does not serve fails the cut before the tap's
+# run, naming its URL; nothing was pushed to undo.
+LOST=optokens-1.2.3-windows-x86_64.zip RELEASE=published cut_as '' ok && fail "the cut passed with an archive not served"
+logged 0 '^gh workflow run ' "dispatches with an archive not served"
+logged 0 '^pushed ' "pushes with an archive not served"
+said 'https://github.com/sunfmin/homebrew-tap/releases/download/optokens-v1.2.3/optokens-1.2.3-windows-x86_64.zip cannot be downloaded' "the URL it could not download"
 echo "cut_test: ok"
