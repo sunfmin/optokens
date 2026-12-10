@@ -33,7 +33,9 @@
 #                             universal binary and the formula (Linux's sha256
 #                             from $DIST) in $DIST/macos; publishes nothing
 #   release.sh cut <vX.Y.Z>   Linux and Windows built, checked and put on the
-#                             tap's release optokens-vX.Y.Z; then build; the tag
+#                             tap's release optokens-vX.Y.Z, published if it
+#                             was there as a draft, each archive downloaded
+#                             back from it, unchanged; then build; the tag
 #                             pushed to origin; the tap's release.yml run on it
 #                             and waited for, bounded (RELEASE_WAIT_LIMIT seconds
 #                             from the cut's start, default 2400; RELEASE_POLL
@@ -577,14 +579,32 @@ rel=$NAME-v$version
 archives=$(for p in $PLATFORMS; do echo "$DIST/$(archive "$p")"; done)
 # A release that is there already takes the archives again, so a cut that
 # failed half way is run a second time; the tap's run adds macOS's archive.
+# One there as a draft, left by a `gh release create` that failed uploading
+# (gh makes it a draft first), is published: a draft's archives have no public
+# URL.
 # shellcheck disable=SC2086 # the archives are paths without spaces
-if gh release view "$rel" -R "$TAP" >/dev/null 2>&1; then
+if draft=$(gh release view "$rel" -R "$TAP" --json isDraft --jq .isDraft 2>/dev/null); then
     gh release upload "$rel" -R "$TAP" --clobber $archives
+    [ "$draft" = false ] || gh release edit "$rel" -R "$TAP" --draft=false
 else
     gh release create "$rel" -R "$TAP" --title "$NAME $version" \
         --notes "The binaries the formula and the Scoop manifest \`$NAME\` install: macOS universal, Developer ID signed and notarized by this tap's release workflow; Linux and Windows built by optokens' cut." \
         $archives
 fi
+# Each archive downloads from the release as Homebrew and Scoop will, and is
+# the one built here, or the cut fails before the tap's run, naming the URL.
+mkdir -p "$DIST/served"
+for p in $PLATFORMS; do
+    a=$(archive "$p")
+    curl -fsSL --retry 3 -o "$DIST/served/$a" "$base/$a" || {
+        echo "release: $base/$a cannot be downloaded: the tap's release $rel must be published, holding it, before the tap's run" >&2
+        exit 1
+    }
+    cmp -s "$DIST/served/$a" "$DIST/$a" || {
+        echo "release: $base/$a is not the archive this cut built" >&2
+        exit 1
+    }
+done
 
 # Built here as the tap's runner will: a tag goes out only on a commit that
 # builds at its version.
