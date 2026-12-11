@@ -253,6 +253,18 @@
       "test": "optokens::binary::help_build_names_every_declared_departure",
       "hash": "9b04ecef4e42c764",
       "reason": "Its assertions check that `help build` names each departure agent-cli.toml declares with its ADR, and names no other; help_is_the_index_and_help_all_the_whole_manual runs `--help`, `-h` and `help all` and checks none of that, so nothing maps. Folding it in would share no setup (a different command) and would hide which behaviour failed."
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::account::tests::on_windows_the_config_dir_is_in_appdata_unless_xdg_config_home_is_set",
+      "hash": "b8a089e037ef7bbf",
+      "reason": "None of its assertions maps onto the XDG/HOME test: it checks the Windows branch (APPDATA, XDG over APPDATA, the no-APPDATA fault), which the other never builds; folding it in would hide whether the Unix or the Windows lookup broke, for 0.004s"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::link::tests::an_empty_field_asks_again_without_using_the_link",
+      "hash": "90be4df6f4f19380",
+      "reason": "Its assertions (400 with 'Every field needs a value.' and the form again, for an empty and a missing field; the link stays unused; then a full post submits) check POST validation, which the page test, a GET of the form, never asserts; merging would hide whether rendering or validation broke, for 0.004s"
     }
   ],
   "kept_files": [
