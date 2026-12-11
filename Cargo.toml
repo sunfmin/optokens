@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-agent-help = { git = "https://github.com/sunfmin/agent-cli", rev = "76eff7822ce4d59794e5386fc5191b5e5df0315a" }
+agent-help = { git = "https://github.com/sunfmin/agent-cli", rev = "9459dd3c3e2d819fa9c9b632b946b0f327f661bf" }
 opcore = { git = "https://github.com/sunfmin/opcore", rev = "5f841482678b30e35c7231c9cbc1e39d94aed84a" }
 form_urlencoded = "1.2.2"
 getrandom = "0.4.3"
