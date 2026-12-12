@@ -1,5 +1,5 @@
 #!/bin/sh
-# The fast gate (factorium.toml): fmt, clippy (native and for Windows), the release's check of the other platforms, no crate that builds C, then slimfit runs the tests once and checks them against .slimfit/baseline.json, then truefit checks its stand-ins' contracts, then docfit checks this repo's own documents, then the release script short of publishing, its push racing another cut's and its cut on stand-ins, then the version a tagless clone stamps.
+# The fast gate (factorium.toml): fmt, clippy (native and for Windows), the release's check of the other platforms, no crate that builds C, then slimfit runs the tests once and checks them against .slimfit/baseline.json, then truefit checks every tie it judges without the real system (its stand-ins' contracts and the decisions' promises), then docfit checks this repo's own documents, then the release script short of publishing, its push racing another cut's and its cut on stand-ins, then the version a tagless clone stamps.
 set -eu
 cd "$(dirname "$0")"
 [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
@@ -21,7 +21,18 @@ for c in cc cmake; do
     fi
 done
 slimfit check
-truefit contract
+# Every tie truefit judges without the real system, in one run (`truefit
+# check --help`): each stand-in declared and answering its cases, each promise
+# a decision makes checked by its test. A truefit older than 0.1.44, the first
+# with `check`, is refused here naming the upgrade, never run in an older
+# step's place.
+truefit_said=$(truefit --version 2>&1) || truefit_said="no truefit: $truefit_said"
+truefit_has=$(printf '%s\n' "$truefit_said" | sed -n 's/^truefit \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p')
+if [ "$(printf '%s\n' 0.1.44 "$truefit_has" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)" != 0.1.44 ]; then
+    echo "gate: \`truefit check\` needs truefit 0.1.44 or newer, and this is: $truefit_said. Upgrade it: brew upgrade sunfmin/tap/truefit (or brew install sunfmin/tap/truefit)." >&2
+    exit 1
+fi
+truefit check
 docfit check
 # The release script, as far as it goes without publishing: all five platforms
 # built (macOS as one universal binary), each binary's arch checked, the
