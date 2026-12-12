@@ -265,6 +265,12 @@
       "test": "optokens::bin/optokens::link::tests::an_empty_field_asks_again_without_using_the_link",
       "hash": "90be4df6f4f19380",
       "reason": "Its assertions (400 with 'Every field needs a value.' and the form again, for an empty and a missing field; the link stays unused; then a full post submits) check POST validation, which the page test, a GET of the form, never asserts; merging would hide whether rendering or validation broke, for 0.004s"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::item::tests::an_item_an_earlier_optokens_wrote_is_read_by_its_title_and_is_not_current",
+      "hash": "1fa1ef03300e1c14",
+      "reason": "No assertion maps onto the_name_is_read_from_the_section_never_split_from_the_title: this test checks the legacy path (an item titled <service>/<account> without the section's name is read by its title and is not current; an old title with the new section is not current; a title of neither form is refused with its message), the other checks the name read from the section, the dotted-name ambiguity and service/account outside the section. The setups differ (old() item, a different name), and a merge would put two behaviours under one name to save 0.004s."
     }
   ],
   "kept_files": [
