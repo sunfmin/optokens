@@ -16,7 +16,10 @@
 #                             1 saying why not: empty, over 80 characters,
 #                             starting with the tool's name, saying `binary`
 #                             or `parses a command`, or ending with a period.
-#                             build, dry and cut refuse what it refuses
+#                             build, dry and cut refuse what it refuses, and
+#                             a skills/optokens/SKILL.md whose description
+#                             does not begin `Use when`: the formula carries
+#                             it as `# agent-when:`, after `# audience: agent`
 #   release.sh check          what the gate runs first: `cargo check --locked
 #                             --all-features` for each platform built besides
 #                             macOS, on the pinned toolchain; nothing links,
@@ -114,11 +117,41 @@ check_desc() {
     return 1
 }
 
-# The formula's audience marker: an agent tool's, when the repo holds its
-# agent skill.
+# A tool made for agents, as the formula marks it: the repo holds its skill,
+# whose description, on one line, is when an agent should reach for optokens,
+# the skill its one home (`agent-cli help release`).
+SKILL=skills/$NAME/SKILL.md
+# when: the skill's frontmatter description, on its line, quoted or not, or
+# folded (`>` or `|`) over the indented lines after it, joined by spaces.
+when() {
+    awk '
+        NR == 1 && $0 == "---" { front = 1; next }
+        front && $0 == "---" { exit }
+        front && folded && /^[ \t]/ { sub(/^[ \t]+/, ""); text = text (text == "" ? "" : " ") $0; next }
+        front && folded { exit }
+        front && /^description:/ {
+            v = $0; sub(/^description:[ \t]*/, "", v)
+            if (v ~ /^[>|][-+]?$/) { folded = 1; next }
+            if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+            text = v; exit
+        }
+        END { print text }
+    ' "$SKILL"
+}
+
+# check_when: 0 unless the skill is there and its description does not begin
+# `Use when`, else 1, saying why.
+check_when() {
+    [ -f "$SKILL" ] || return 0
+    case "$(when)" in "Use when"*) return 0 ;; esac
+    echo "release: $SKILL's description does not begin with \`Use when\`, saying when an agent should reach for $NAME: $(when)" >&2
+    return 1
+}
+
+# The formula's first lines inside its class: an agent tool's mark, with when
+# to reach for it; none without the skill.
 audience() {
-    [ -f "skills/$NAME/SKILL.md" ] && echo "# audience: agent"
-    return 0
+    [ ! -f "$SKILL" ] || printf '  # audience: agent\n  # agent-when: %s\n' "$(when)"
 }
 
 # check_tag <tag>: a version tag vX.Y.Z, or usage.
@@ -312,9 +345,9 @@ url_sha() {
 # and sha256 are the tap's to fill in, as are the archive's name and where it
 # lies.
 formula() {
+    echo "class Optokens < Formula"
     audience
     cat <<FORMULA
-class Optokens < Formula
   desc "$DESC"
   homepage "$REPO"
   version "$version"
@@ -526,7 +559,7 @@ end_cut() {
 
 # What would publish shows the desc, so it is checked before anything is built.
 case "${1:-}" in
-build | dry | cut) check_desc "$DESC" || exit 1 ;;
+build | dry | cut) check_desc "$DESC" && check_when || exit 1 ;;
 esac
 
 case "${1:-}" in
@@ -572,8 +605,10 @@ dry)
     others
     formula "$DIST" >"$DIST/macos/$NAME.rb"
     ruby -c "$DIST/macos/$NAME.rb" >/dev/null
-    [ "$(grep -c '^# audience: agent$' "$DIST/macos/$NAME.rb")" = "$(audience | grep -c .)" ] || {
-        echo "release: the formula's '# audience: agent' lines are not one exactly when skills/$NAME/SKILL.md is there" >&2
+    # The mark is the class's first lines with the skill, nowhere without.
+    if [ -f "$SKILL" ]; then marked=$(sed -n 2,3p "$DIST/macos/$NAME.rb"); else marked=$(grep '# audience:' "$DIST/macos/$NAME.rb" || true); fi
+    [ "$marked" = "$(audience)" ] || {
+        echo "release: the formula's first lines in its class are not '# audience: agent' and '# agent-when: <$SKILL's description>' exactly when $SKILL is there" >&2
         exit 1
     }
     case "$version" in
