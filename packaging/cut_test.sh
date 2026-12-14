@@ -20,6 +20,7 @@ fail() {
 repo=$tmp/repo
 mkdir -p "$repo/packaging" "$tmp/bin" "$tmp/home"
 cp "$root/packaging/release.sh" "$repo/packaging/release.sh"
+cp "$root/Cargo.toml" "$repo/Cargo.toml"
 
 # stand_in <program>: its script, from stdin.
 stand_in() {
