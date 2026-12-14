@@ -1,7 +1,7 @@
 #!/bin/sh
 # release.sh's desc: Cargo.toml's description passes check-desc, each kind of
 # desc the installers must not show is refused, and dry refuses a bad one
-# before it builds anything.
+# before it builds anything, as it refuses a skill not saying `Use when`.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -28,4 +28,18 @@ case "$out" in
 "release: the desc 'The x binary: parses a command' says"*) ;;
 *) fail "dry did not refuse for the desc: $out" ;;
 esac
+# A skill whose description does not begin `Use when` is refused, naming the
+# rule, before anything is built; folded or quoted, it is read on one line.
+printf '[package]\nname = "optokens"\ndescription = "Keeps secrets"\n' >"$repo/Cargo.toml"
+mkdir -p "$repo/skills/optokens"
+for skill in 'description: "Keeps secrets. Use when a task needs one"' 'description: >\n  Keeps secrets.\n  Use when a task needs one'; do
+    printf -- "---\nname: optokens\n$skill\n---\n" >"$repo/skills/optokens/SKILL.md"
+    if out=$("$repo/packaging/release.sh" dry 2>&1); then
+        fail "dry took a skill description not beginning Use when"
+    fi
+    case "$out" in
+    "release: skills/optokens/SKILL.md's description does not begin with \`Use when\`, saying when an agent should reach for optokens: Keeps secrets. Use when a task needs one") ;;
+    *) fail "dry did not refuse for the skill's description: $out" ;;
+    esac
+done
 echo "desc_test: ok"
