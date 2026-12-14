@@ -2,6 +2,7 @@
 name = "optokens"
 version = "0.1.0"
 edition = "2024"
+description = "Keeps an agent's secrets in a 1Password vault and runs commands with them set"
 publish = false
 
 [dependencies]
