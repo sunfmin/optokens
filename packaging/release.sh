@@ -11,6 +11,12 @@
 #   release.sh doctor         what this Mac lacks to build every platform, each
 #                             with the line that installs it; installs nothing
 #   release.sh check-tag <vX.Y.Z>  exit 0 if cut would take the version, 2 if not
+#   release.sh check-desc [<desc>]  exit 0 if the installers may show <desc>
+#                             (Cargo.toml's description when none is given),
+#                             1 saying why not: empty, over 80 characters,
+#                             starting with the tool's name, saying `binary`
+#                             or `parses a command`, or ending with a period.
+#                             build, dry and cut refuse what it refuses
 #   release.sh check          what the gate runs first: `cargo check --locked
 #                             --all-features` for each platform built besides
 #                             macOS, on the pinned toolchain; nothing links,
@@ -81,15 +87,38 @@ MAC_TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
 # The platforms built and published from this Mac.
 PLATFORMS="linux-arm64 linux-x86_64 windows-x86_64"
 DIST=${DIST:-dist}
-# The one sentence each installer shows.
-DESC="Keeps an agent's secrets in a 1Password vault through a service account"
+# The one sentence each installer shows; its one home is Cargo.toml's
+# description.
+DESC=$(sed -n 's/^description = "\(.*\)"$/\1/p' Cargo.toml)
 # What each installer says once: what optokens needs beyond itself (it reaches
 # 1Password with no other program, ADR 0015).
 NOTE="optokens needs tailscale, on a tailnet, for \`put --fields\` and \`init\`: they serve their one-time link on the tailnet only."
 
 usage() {
-    echo "usage: release.sh doctor | check-tag <vX.Y.Z> | check | build <vX.Y.Z> <outdir> | dry | cut <vX.Y.Z> | signed <file> | push-file <repo> <path> <file> <message>" >&2
+    echo "usage: release.sh doctor | check-tag <vX.Y.Z> | check-desc [<desc>] | check | build <vX.Y.Z> <outdir> | dry | cut <vX.Y.Z> | signed <file> | push-file <repo> <path> <file> <message>" >&2
     exit 2
+}
+
+# check_desc <desc>: 0 if the installers may show <desc>, else 1, saying why.
+check_desc() {
+    why=
+    case "$1" in
+    "") why="is empty" ;;
+    "$NAME"* | Optokens*) why="starts with the tool's name" ;;
+    *binary* | *[Pp]arses\ a\ command*) why="says \`binary\` or \`parses a command\`" ;;
+    *.) why="ends with a period" ;;
+    esac
+    [ -n "$why" ] || [ "${#1}" -le 80 ] || why="is ${#1} characters, over 80"
+    [ -z "$why" ] && return 0
+    echo "release: the desc '$1' $why; change Cargo.toml's description" >&2
+    return 1
+}
+
+# The formula's audience marker: an agent tool's, when the repo holds its
+# agent skill.
+audience() {
+    [ -f "skills/$NAME/SKILL.md" ] && echo "# audience: agent"
+    return 0
 }
 
 # check_tag <tag>: a version tag vX.Y.Z, or usage.
@@ -283,6 +312,7 @@ url_sha() {
 # and sha256 are the tap's to fill in, as are the archive's name and where it
 # lies.
 formula() {
+    audience
     cat <<FORMULA
 class Optokens < Formula
   desc "$DESC"
@@ -494,6 +524,11 @@ end_cut() {
     [ -z "$published" ] || rm -rf "$published"
 }
 
+# What would publish shows the desc, so it is checked before anything is built.
+case "${1:-}" in
+build | dry | cut) check_desc "$DESC" || exit 1 ;;
+esac
+
 case "${1:-}" in
 doctor)
     [ $# -eq 1 ] || usage
@@ -504,6 +539,12 @@ doctor)
 check-tag)
     [ $# -eq 2 ] || usage
     check_tag "$2"
+    exit 0
+    ;;
+check-desc)
+    [ $# -le 2 ] || usage
+    check_desc "${2-$DESC}" || exit 1
+    echo "release: desc ok"
     exit 0
     ;;
 check)
@@ -531,6 +572,10 @@ dry)
     others
     formula "$DIST" >"$DIST/macos/$NAME.rb"
     ruby -c "$DIST/macos/$NAME.rb" >/dev/null
+    [ "$(grep -c '^# audience: agent$' "$DIST/macos/$NAME.rb")" = "$(audience | grep -c .)" ] || {
+        echo "release: the formula's '# audience: agent' lines are not one exactly when skills/$NAME/SKILL.md is there" >&2
+        exit 1
+    }
     case "$version" in
     *[!0-9a-z.+]* | *+*+*) dev=no ;;
     [0-9]*.[0-9]*.[0-9]*+[0-9]*.g[0-9a-f]*) dev=yes ;;
