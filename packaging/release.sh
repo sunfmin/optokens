@@ -174,14 +174,36 @@ target() {
     esac
 }
 
-# The cargo subcommand that builds for a platform on a Mac: zig is Linux's
-# linker and libc, and cargo-xwin links Windows against the MSVC CRT and the
-# Windows SDK, which it downloads into its cache the first time.
+# The command that builds for a platform on a Mac: zig is Linux's linker and
+# libc, and cargo-xwin links Windows against the MSVC CRT and the Windows SDK,
+# which it downloads into its cache the first time.
 builder() {
     case "$1" in
-    linux-*) echo zigbuild ;;
+    linux-*) echo "cargo zigbuild" ;;
     windows-*) echo "xwin build" ;;
     esac
+}
+
+# xwin <subcommand> <argument>...: `cargo xwin <subcommand>`, whatever clang
+# the caller's PATH finds first. cargo-xwin's clang-cl is, on a Mac, a link in
+# its cache to the first clang on PATH but /usr/bin's (else xcrun's),
+# rewritten by each run: in the cache every tree on the host shares, one run
+# whose PATH finds a clang that fails as clang-cl (mise's shim of a clang it
+# does not have) breaks every tree's Windows C until another repoints it. So
+# the link is in this tree's own cache, to xcrun's clang, first on PATH; the
+# MSVC CRT and SDK it downloads once stay the shared cache's, as in
+# agent-cli's release.sh.
+xwin() {
+    case "$(uname -s)" in
+    Darwin) shared=$HOME/Library/Caches/cargo-xwin ;;
+    *) shared=${XDG_CACHE_HOME:-$HOME/.cache}/cargo-xwin ;;
+    esac
+    own=$PWD/target/cargo-xwin
+    mkdir -p "$shared/xwin" "$own/bin"
+    ln -sfn "$shared/xwin" "$own/xwin"
+    clang=$(xcrun --find clang 2>/dev/null) || clang=
+    [ -z "$clang" ] || ln -sfn "$clang" "$own/bin/clang"
+    env XWIN_CACHE_DIR="$own" PATH="$own/bin:$PATH" cargo xwin "$@"
 }
 
 built() {
@@ -299,7 +321,7 @@ others() {
     toolchain
     for p in $PLATFORMS; do
         # shellcheck disable=SC2046 # the builder is words
-        cargo $(builder "$p") --release --locked --quiet --target "$(target "$p")"
+        $(builder "$p") --release --locked --quiet --target "$(target "$p")"
     done
     for p in $PLATFORMS; do
         b=$(built "$p")
