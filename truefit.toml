@@ -103,13 +103,13 @@ check = ["test a_value_is_in_no_command_line_and_no_temporary_file, the_watch_fi
 [[promise]]
 name = "item-read-back-exactly"
 says = "Reading an item back gives exactly the Secret that was stored."
-source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:7"
+source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:9"
 check = ["test any_secret_laid_out_and_read_back_is_equal"]
 
 [[promise]]
 name = "foreign-item-refused"
 says = "An item without the `optokens` tag, or whose `optokens` section is not this shape, is refused by name, never guessed at."
-source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:7"
+source = "docs/adr/0009-one-item-per-secret-metadata-in-its-own-section.md:9"
 check = ["test an_item_not_in_optokens_layout_is_refused_by_name, an_item_optokens_did_not_write_is_refused_by_name"]
 
 [[promise]]
@@ -151,7 +151,7 @@ check = ["test a_pipe_that_is_no_pipe_or_empty_is_refused_before_the_vault, a_pi
 
 [[promise]]
 name = "field-type-follows-how-it-came-in"
-says = "Each field of the section `fields` has the type of the way its value came in: `STRING` for `--set` and a `--show` Field, `CONCEALED` for `--field-from-stdin`, a hidden link input and a bare `put`'s single value."
+says = "Each field of the section `fields` (decision record 9) has the type of the way its value came in:"
 source = "docs/adr/0011-a-fields-type-follows-how-its-value-came-in.md:5"
 check = ["test a_fields_type_follows_how_its_value_came_in, two_pipes_are_stored_concealed_in_one_put_and_one_write, fields_over_plain_http_store_once_and_a_second_post_is_gone, a_bare_put_over_https_stores_one_value"]
 
