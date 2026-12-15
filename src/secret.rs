@@ -1248,24 +1248,35 @@ mod tests {
         assert_eq!(to_json(&name(), &stored)["sites"], json!(["jp"]));
     }
 
-    /// What `sh -c` makes of `export NAME=<quoted>; printf %s "$NAME"`.
-    fn through_sh(value: &str) -> String {
-        let script = format!("export V={}; printf %s \"$V\"", single_quoted(value));
+    /// What one `sh -c` makes of `export V=<quoted>; printf %s "$V"` for each of `values`.
+    fn through_sh(values: &[String]) -> Vec<String> {
+        let script: String = values
+            .iter()
+            .map(|v| format!("export V={}; printf '%s\\000' \"$V\"\n", single_quoted(v)))
+            .collect();
         let out = std::process::Command::new("/bin/sh")
             .arg("-c")
             .arg(script)
             .output()
             .unwrap();
-        String::from_utf8(out.stdout).unwrap()
+        let said = String::from_utf8(out.stdout).unwrap();
+        said.split_terminator('\0').map(String::from).collect()
     }
 
     proptest! {
-        #[test]
-        fn any_value_single_quoted_is_read_back_by_sh_as_it_was(value in "[^\u{0}]{0,40}") {
-            prop_assume!(cfg!(unix));
-            prop_assert_eq!(through_sh(&value), value);
-        }
+        // 8 shells of 32 values each: 256 values, proptest's default, without a process for each.
+        #![proptest_config(ProptestConfig::with_cases(8))]
 
+        #[test]
+        fn any_value_single_quoted_is_read_back_by_sh_as_it_was(
+            values in proptest::collection::vec("[^\u{0}]{0,40}", 32),
+        ) {
+            prop_assume!(cfg!(unix));
+            prop_assert_eq!(through_sh(&values), values);
+        }
+    }
+
+    proptest! {
         #[test]
         fn a_merge_holds_every_field_put_named_and_every_one_it_kept(
             stored in proptest::collection::vec(("[A-Z]{1,3}", ".{0,5}", any::<bool>()), 0..5),
