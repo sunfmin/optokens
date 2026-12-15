@@ -2,7 +2,7 @@
   "suites": {
     "rust": {
       "prod_lines": 3933,
-      "test_lines": 6056,
+      "test_lines": 6065,
       "tests": 141,
       "failures": 0,
       "test_seconds": 0.007,
@@ -25,12 +25,6 @@
       "test": "optokens::secrets::a_waiting_write_is_pushed_by_the_next_put",
       "hash": "044462b0e15539e3",
       "reason": "Setups conflict: folding 'a read warns of what waits' and 'the next --now write pushes it' into a_write_the_vault_cannot_take_now_waits_and_the_next_sync_pushes_it was tried; after that test's another-token steps a read no longer warns and a --now write leaves 2 writes waiting, so the fold changes what one half checks (its list --fresh push or the other-token reads)."
-    },
-    {
-      "suite": "rust",
-      "test": "optokens::bin/optokens::secret::tests::any_value_single_quoted_is_read_back_by_sh_as_it_was",
-      "hash": "4490631c7f247dc1",
-      "reason": "a property over every value without NUL (quotes, $, backslashes, newlines) read back by sh; put_keeps_the_tags_sections_and_field_order_it_does_not_own checks four fixed plain values, and no test checks the arbitrary value; an integration test per case would cost far more than this unit property"
     },
     {
       "suite": "rust",
@@ -277,6 +271,12 @@
       "test": "optokens::bin/optokens::link::tests::every_piece_of_text_is_escaped",
       "hash": "ead299b849cff84f",
       "reason": "None of its assertions maps onto the expiry test, which checks only statuses and the expired text: it checks page::escape's exact output for all five characters (' as &#39; among them), the Secret's name escaped in the h1, a label that is only a quote, and no about line without a description. Its setup (a name with markup, no description) conflicts with link()'s plain name and description, and a merge would hide whether escaping or expiry broke, for 0.004s"
+    },
+    {
+      "suite": "rust",
+      "test": "optokens::bin/optokens::secret::tests::any_value_single_quoted_is_read_back_by_sh_as_it_was",
+      "hash": "b846f5dcdb267239",
+      "reason": "a property over every value without NUL (quotes, $, backslashes, newlines) read back by sh, 256 values in 8 shells; put_keeps_the_tags_sections_and_field_order_it_does_not_own checks four fixed plain values, and no test checks the arbitrary value; an integration test per case would cost far more than this unit property"
     }
   ],
   "kept_files": [
@@ -406,7 +406,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 32,
-      "test_seconds": 10.165
+      "test_seconds": 11.646
     }
   }
 }
