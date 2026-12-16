@@ -6,7 +6,7 @@ description = "Keeps an agent's secrets in a 1Password vault and runs commands w
 publish = false
 
 [dependencies]
-agent-help = { git = "https://github.com/sunfmin/agent-cli", rev = "f8531862e69454540fe0fdd2d2af0ffc1b1dc093" }
+agent-help = { git = "https://github.com/sunfmin/agent-cli", rev = "87e400269063d298282af8fbe765bf97a55db917" }
 opcore = { git = "https://github.com/sunfmin/opcore", rev = "37ff1e9fd549c92d9eb0853f21be9182d1d260cd" }
 form_urlencoded = "1.2.2"
 getrandom = "0.4.3"
