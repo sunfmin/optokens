@@ -39,6 +39,7 @@ stand_in() {
 #   stopped someone cancels it in the queue, 60s after
 #   nojobs  its workflow does not start, so it has no job
 #   unsent  TERM comes as it is dispatched, and GitHub never has it
+#   unanswered GitHub makes it, and `gh workflow run` fails, its answer lost
 # Time is $GH/clock: `sleep` moves it and `date +%s` reads it, so a cut waits
 # its real limits in no time. TERM comes in the first sleep that ends at
 # $GH/term or later: factorium sends it to every process of the cut, so to the
@@ -101,6 +102,10 @@ case "$1 $2" in
         exit 143
     }
     echo "${kind:-$(tail -n1 "$GH/plan")} $now" >"$GH/runs/$n"
+    [ "$kind" != unanswered ] || {
+        echo "HTTP 502: Server Error" >&2
+        exit 1
+    }
     ;;
 "run list")
     for r in $runs; do echo "{\"databaseId\": $r, \"displayTitle\": \"optokens v1.2.3\"}"; done | jq -s . | answer
@@ -276,6 +281,11 @@ undone() {
     logged 1 '^pushed refs/tags/v1.2.3$' "the tag's pushes"
     logged 1 '^took away refs/tags/v1.2.3$' "the times the tag was taken away"
 }
+# cancelled_first: the one run cancelled was, before the tag was taken away.
+cancelled_first() {
+    [ "$(grep -n '^gh run cancel ' "$tmp/log" | cut -d: -f1)" -lt "$(grep -n '^took away ' "$tmp/log" | cut -d: -f1)" ] ||
+        fail "the tag was taken away before the run was cancelled"
+}
 
 # Two runs GitHub never gave a runner, then a green one, fit in the default
 # limit, on one build, one upload and one push of the tag.
@@ -313,9 +323,22 @@ cut_as '' lost && fail "the cut passed with no run ever started"
 logged 3 '^gh workflow run ' "dispatches within the limit"
 logged 1 '^gh run cancel 3 ' "cancels of the run still queued"
 undone
-[ "$(grep -n '^gh run cancel ' "$tmp/log" | cut -d: -f1)" -lt "$(grep -n '^took away ' "$tmp/log" | cut -d: -f1)" ] ||
-    fail "the tag was taken away before the run was cancelled"
+cancelled_first
 said "still 'queued ' after 2400s: .*; GitHub gave no runner to run 1 2$" "why it gave up"
+
+# A dispatch that fails though GitHub made its run, the first or one after a
+# run never given a runner, fails the cut, which cancels that run before it
+# takes the tag away.
+unanswered() {
+    cut_as '' "$@" && fail "the cut passed a dispatch that failed"
+    logged "$#" '^gh workflow run ' "dispatches up to the one that failed"
+    logged 1 '^gh run cancel ' "cancelled runs after a dispatch that failed"
+    logged 1 "^gh run cancel $# " "cancels of the run whose dispatch failed"
+    undone
+    cancelled_first
+}
+unanswered unanswered
+unanswered lost unanswered
 
 # A lost run that ends with the limit up is not run again, nor cancelled.
 cut_as 905 lost && fail "the cut passed with its one run lost"
@@ -404,4 +427,5 @@ logged 1 '^gh workflow run ' "dispatches before TERM"
 undone
 terminated '' unsent
 undone
+logged 1 '^gh run list ' "looks for a run, the one before the dispatch alone, when TERM leaves 2s"
 echo "cut_test: ok"
