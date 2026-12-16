@@ -1,8 +1,9 @@
 #!/bin/sh
 # release.sh cut, with a stand-in for each program it builds, signs and
 # publishes with: which of the tap's runs it runs again, what it says of a red
-# one, what it undoes, and that the tap's release serves the archives before
-# the tap's run. Nothing is fetched, built or published.
+# one, what it undoes, that the tap's release serves the archives before the
+# tap's run, what each of its two parts does alone, and TERM in the second.
+# Nothing is fetched, built or published.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -37,8 +38,11 @@ stand_in() {
 #   lost    GitHub gives it no runner, and fails it 903s after, as it does
 #   stopped someone cancels it in the queue, 60s after
 #   nojobs  its workflow does not start, so it has no job
+#   unsent  TERM comes as it is dispatched, and GitHub never has it
 # Time is $GH/clock: `sleep` moves it and `date +%s` reads it, so a cut waits
-# its real limits in no time.
+# its real limits in no time. TERM comes in the first sleep that ends at
+# $GH/term or later: factorium sends it to every process of the cut, so to the
+# sleep and the script both.
 stand_in gh <<'MOCK'
 echo "gh $*" >>"$LOG"
 jq= last=
@@ -92,6 +96,10 @@ case "$1 $2" in
 "workflow run")
     n=$(($(echo "$runs" | grep -c .) + 1))
     kind=$(sed -n "${n}p" "$GH/plan")
+    [ "$kind" != unsent ] || {
+        kill -TERM "$PPID"
+        exit 143
+    }
     echo "${kind:-$(tail -n1 "$GH/plan")} $now" >"$GH/runs/$n"
     ;;
 "run list")
@@ -145,6 +153,9 @@ esac
 MOCK
 stand_in sleep <<'MOCK'
 echo $(($(cat "$GH/clock") + $1)) >"$GH/clock"
+[ -f "$GH/term" ] && [ "$(cat "$GH/clock")" -ge "$(cat "$GH/term")" ] || exit 0
+kill -TERM "$PPID"
+exit 143
 MOCK
 stand_in date <<'MOCK'
 cat "$GH/clock"
@@ -219,14 +230,11 @@ git -C "$repo" add packaging
 git -C "$repo" commit --quiet -m seed
 git -C "$repo" remote add origin "$tmp/origin.git"
 
-# cut_as <RELEASE_WAIT_LIMIT, or nothing for the default> <kind of run>...:
-# `release.sh cut v1.2.3`, its runs going as the kinds say, polled each minute,
-# the tap's release as $RELEASE says (draft, published, or nothing: not
+# github <kind of run>...: GitHub before a cut, its runs to go as the kinds
+# say, the tap's release as $RELEASE says (draft, published, or nothing: not
 # there), the archive $LOST names never served.
 GH=$tmp/gh
-cut_as() {
-    wait=$1
-    shift
+github() {
     rm -rf "$GH"
     mkdir -p "$GH/runs"
     echo 1000 >"$GH/clock"
@@ -236,10 +244,23 @@ cut_as() {
     echo macos >"$GH/optokens"
     tar -czf "$GH/macos.tar.gz" -C "$GH" optokens
     git init --quiet --bare -b main "$GH/bucket.git"
+}
+# release <argument>...: release.sh on that GitHub, polled each minute, its
+# limit $wait (nothing for the default).
+wait=
+release() {
     : >"$tmp/log"
     env -u DIST HOME="$tmp/home" PATH="$tmp/bin:/usr/bin:/bin" LOG="$tmp/log" GH="$GH" \
         RELEASE_POLL=60 RELEASE_WAIT_LIMIT="$wait" \
-        sh "$repo/packaging/release.sh" cut v1.2.3 >"$tmp/out" 2>&1
+        sh "$repo/packaging/release.sh" "$@" >"$tmp/out" 2>&1
+}
+# cut_as <RELEASE_WAIT_LIMIT, or nothing for the default> <kind of run>...:
+# `release.sh cut v1.2.3` on a GitHub of those runs.
+cut_as() {
+    wait=$1
+    shift
+    github "$@"
+    release cut v1.2.3
 }
 # logged <n> <pattern> <what>: the log holds <n> lines of <pattern>.
 logged() {
@@ -323,4 +344,64 @@ LOST=optokens-1.2.3-windows-x86_64.zip RELEASE=published cut_as '' ok && fail "t
 logged 0 '^gh workflow run ' "dispatches with an archive not served"
 logged 0 '^pushed ' "pushes with an archive not served"
 said 'https://github.com/sunfmin/homebrew-tap/releases/download/optokens-v1.2.3/optokens-1.2.3-windows-x86_64.zip cannot be downloaded' "the URL it could not download"
+
+# The cut's two parts, as factorium.toml's [cut] runs them. prepare, its step,
+# builds and puts the archives on the tap's release, and neither tags nor
+# dispatches. An assignment before a function outlives its call in a POSIX sh.
+unset LOST RELEASE
+wait=
+github lost lost ok
+release prepare v1.2.3 || fail "prepare failed"
+logged 5 '^cargo ' "prepare's builds, one a target"
+logged 1 '^gh release create ' "releases prepare made"
+logged 0 '^pushed ' "tags prepare pushed"
+logged 0 '^gh workflow run ' "runs prepare dispatched"
+
+# publish, its wait, builds nothing, and its limit counts from its own start,
+# however long ago prepare's was.
+echo 9000 >"$GH/clock"
+release publish v1.2.3 || fail "publish failed after prepare"
+logged 0 '^cargo ' "builds of publish"
+logged 0 '^gh release ' "changes publish made to the tap's release"
+logged 3 '^gh workflow run ' "runs publish dispatched"
+undone
+git -C "$GH/bucket.git" show HEAD:bucket/optokens.json | grep -q '"version": "1.2.3"' ||
+    fail "publish did not push the Scoop manifest"
+
+# publish takes only what prepare left for this version at this commit.
+publish_refused() {
+    release publish "$1" && fail "publish passed $2"
+    said "packaging/release.sh prepare $1" "to prepare it $2"
+    logged 0 '^pushed ' "tags pushed $2"
+}
+publish_refused v1.2.4 "for a version not prepared"
+git -C "$repo" commit --quiet --allow-empty -m later
+publish_refused v1.2.3 "at a commit not prepared"
+
+# terminated <clock, or nothing> <kind of run>...: publish, TERM sent at that
+# time.
+terminated() {
+    at=$1
+    shift
+    github "$@"
+    release prepare v1.2.3 || fail "prepare failed"
+    [ -z "$at" ] || echo "$at" >"$GH/term"
+    release publish v1.2.3 && fail "publish passed though TERM ended it"
+    logged 0 '^gh run cancel ' "runs cancelled on TERM"
+    logged 1 '^pushed refs/tags/v1.2.3$' "the tag's pushes before TERM"
+}
+
+# TERM with a run going leaves the tag and the run both, and says so.
+terminated 1060 ok
+logged 0 '^took away ' "the times TERM took away the tag of a run going"
+said '^release: stopped: .*v1.2.3.*/actions/runs/1' "what it left"
+git -C "$tmp/origin.git" update-ref -d refs/tags/v1.2.3
+
+# TERM with no run going, after one never given a runner or before the first
+# was dispatched, takes the tag away: nothing would ever publish it.
+terminated 2000 lost ok
+logged 1 '^gh workflow run ' "dispatches before TERM"
+undone
+terminated '' unsent
+undone
 echo "cut_test: ok"
