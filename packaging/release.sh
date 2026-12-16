@@ -62,7 +62,8 @@
 #                             tap's formula now names downloaded, and the cut
 #                             failed unless `signed` takes its binary; then the
 #                             Scoop manifest pushed to the bucket. One that ends
-#                             early cancels the run it last dispatched, then
+#                             early cancels the run it last dispatched (also
+#                             one GitHub made though the dispatch failed), then
 #                             takes away the tag it pushed; on TERM it leaves
 #                             both while that run goes on or is green, else
 #                             takes the tag away
@@ -560,10 +561,12 @@ in_time() {
 }
 
 # dispatch: the tap's release.yml run on $tag, and $run its run, found as the
-# newest that is not $before.
+# newest that is not $before. Asked first, answered after: a call that fails may
+# have made the run all the same, which end_cut then looks for.
 dispatch() {
+    dispatched=asked ended='' run=''
     gh workflow run release.yml -R "$TAP" -f repo="$NAME" -f "tag=$tag"
-    dispatched=yes ended='' run=''
+    dispatched=yes
     while :; do
         found=$(latest_run "$tag") || {
             echo "release: gh run list failed; trying again" >&2
@@ -579,12 +582,12 @@ dispatch() {
     echo "release: waiting for https://github.com/$TAP/actions/runs/$run"
 }
 
-# end_cut, on the cut's exit: a run it dispatched that has not completed is
+# end_cut, on the cut's exit: a run it asked for that has not completed is
 # cancelled first, so no run is left building a tag that is gone; then the
 # tag it pushed is taken away; then what it downloaded.
 end_cut() {
     trap '' TERM
-    if [ "$dispatched" = yes ] && [ -z "$ended" ]; then
+    if [ -n "$dispatched" ] && [ -z "$ended" ]; then
         [ -n "$run" ] || run=$(latest_run "$tag") || run=
         if [ -n "$run" ] && [ "$run" != "$before" ]; then
             gh run cancel "$run" -R "$TAP" >/dev/null ||
@@ -601,8 +604,9 @@ end_cut() {
 # stopped, on TERM, which factorium sends every process of the cut as its
 # limit is up or its daemon stops, KILL 2s later: too short to cancel a run
 # and take its tag away. So a run that goes on, or is green, is left with its
-# tag, and factorium waits for the version the tag names. With no such run
-# nothing would publish it, and the tag alone is taken away (end_cut).
+# tag, and factorium waits for the version the tag names. With no such run,
+# or one asked for that GitHub has not answered, which 2s cannot look for, the
+# tag alone is taken away (end_cut).
 stopped() {
     trap '' TERM
     if [ "$dispatched" = yes ] && [ "$ended" != red ]; then
@@ -610,6 +614,7 @@ stopped() {
         echo "release: stopped: $NAME $tag is left to its run, with its tag: https://github.com/$TAP/actions${run:+/runs/$run}" >&2
         [ -z "$published" ] || rm -rf "$published"
     fi
+    dispatched=
     exit 143
 }
 
@@ -820,9 +825,10 @@ started=$(date +%s)
 # Room for two runs GitHub gives no runner (about 900s each, when it gives up)
 # and a green one (about 200s), and in `cut` the builds (up to about 200s).
 limit=${RELEASE_WAIT_LIMIT:-2400}
-# ended: how the run last dispatched ended, green or red, empty while it goes
-# on. lost: what a cut that fails adds to its reason once a run was never given
-# a runner.
+# dispatched: the last dispatch, asked of GitHub or answered yes, empty before
+# the first. ended: how the run last dispatched ended, green or red, empty
+# while it goes on. lost: what a cut that fails adds to its reason once a run
+# was never given a runner.
 pushed= dispatched= ended= run= before= published= lost=
 trap end_cut EXIT
 trap stopped TERM
