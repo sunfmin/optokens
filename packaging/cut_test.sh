@@ -1,8 +1,9 @@
 #!/bin/sh
 # release.sh cut, with a stand-in for each program it builds, signs and
 # publishes with: which of the tap's runs it runs again, what it says of a red
-# one, what it undoes, that the tap's release serves the archives before the
-# tap's run, what each of its two parts does alone, and TERM in the second.
+# one, what it undoes, when it exits 75 for want of a runner, that the tap's
+# release serves the archives before the tap's run, what each of its two parts
+# does alone, and TERM in the second.
 # Nothing is fetched, built or published.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
@@ -42,6 +43,7 @@ stand_in() {
 #   skipped it fails with no job but a skipped one
 #   stopped someone cancels it in the queue, 60s after
 #   nojobs  its workflow does not start, so it has no job
+#   approval it waits for someone to approve it, and has had no runner
 #   unsent  TERM comes as it is dispatched, and GitHub never has it
 #   unanswered GitHub makes it, and `gh workflow run` fails, its answer lost
 # Time is $GH/clock: `sleep` moves it and `date +%s` reads it, so a cut waits
@@ -67,10 +69,16 @@ of() {
     lost | partly | mixed | skipped) ends=903 conclusion=failure ;;
     stopped) ends=60 conclusion=cancelled ;;
     nojobs) ends=0 conclusion=startup_failure ;;
+    approval) ends=99999 conclusion=cancelled ;;
     esac
     status=completed
-    [ $((now - at)) -ge "$ends" ] || status=queued conclusion=
+    [ $((now - at)) -ge "$ends" ] || {
+        conclusion=
+        case $kind in ok | red | partly | mixed) status=in_progress ;; approval) status=waiting ;; *) status=queued ;; esac
+    }
 }
+# went <conclusion>: a job's, as JSON: null while its run goes on.
+went() { if [ "$status" = completed ]; then echo "\"$1\""; else echo null; fi; }
 case "$1 $2" in
 "release view")
     [ -f "$GH/release" ] || {
@@ -141,12 +149,13 @@ case "$1 $2" in
         cat <<JOBS
 {"jobs": [{"id": 80$r, "conclusion": "$ran", "steps": [{"name": "Test"}], "runner_id": 7},
     {"id": 81$r, "conclusion": "skipped", "steps": [], "runner_id": null},
-    {"id": 90$r, "conclusion": "cancelled", "steps": [], "runner_id": 0}]}
+    {"id": 90$r, "conclusion": $(went cancelled), "steps": [], "runner_id": 0}]}
 JOBS
         ;;
     skipped) echo "{\"jobs\": [{\"id\": 81$r, \"conclusion\": \"skipped\", \"steps\": [], \"runner_id\": null}]}" ;;
-    lost | stopped) echo "{\"jobs\": [{\"id\": 90$r, \"conclusion\": \"cancelled\", \"steps\": [], \"runner_id\": 0}]}" ;;
-    *) echo "{\"jobs\": [{\"id\": 90$r, \"conclusion\": \"$conclusion\", \"steps\": [{\"name\": \"Build\"}], \"runner_id\": 7}]}" ;;
+    lost | stopped | approval) echo "{\"jobs\": [{\"id\": 81$r, \"conclusion\": \"skipped\", \"steps\": [], \"runner_id\": null},
+        {\"id\": 90$r, \"conclusion\": $(went cancelled), \"steps\": [], \"runner_id\": 0}]}" ;;
+    *) echo "{\"jobs\": [{\"id\": 90$r, \"conclusion\": $(went "$conclusion"), \"steps\": [{\"name\": \"Build\"}], \"runner_id\": 7}]}" ;;
     esac | answer
     ;;
 "api repos/sunfmin/homebrew-tap/check-runs/90"*)
@@ -281,6 +290,15 @@ cut_as() {
     github "$@"
     release cut v1.2.3
 }
+# exits <code> <RELEASE_WAIT_LIMIT, or nothing> <kind of run>...: cut_as ends
+# with that exit code: 75 tells factorium that the release host had no room, and
+# to cut again by itself; 1, that something is wrong.
+exits() {
+    code=$1 got=0
+    shift
+    cut_as "$@" || got=$?
+    [ "$got" = "$code" ] || fail "the cut whose runs go '$*' (limit first) exited $got, not $code"
+}
 # logged <n> <pattern> <what>: the log holds <n> lines of <pattern>.
 logged() {
     found=$(grep -c -- "$2" "$tmp/log") || true
@@ -325,13 +343,13 @@ undone
 # A run with a job that ran and failed is not run again, whatever another job
 # lacked; nor is one none of whose jobs waited for a runner.
 for kind in mixed skipped; do
-    cut_as '' "$kind" ok && fail "the cut passed a run that was $kind"
+    exits 1 '' "$kind" ok
     logged 1 '^gh workflow run ' "dispatches after a run that was $kind"
     undone
 done
 
 # A run whose step failed fails the cut at once, with its annotations and log.
-cut_as '' red ok && fail "the cut passed a run whose step failed"
+exits 1 '' red ok
 logged 1 '^gh workflow run ' "dispatches after a failed step"
 logged 0 '^gh run cancel ' "cancelled runs"
 undone
@@ -341,14 +359,22 @@ said 'Process completed with exit code 1' "the annotations"
 # A run someone cancelled in the queue, or whose workflow did not start, had
 # no runner either, and is not run again.
 for kind in stopped nojobs; do
-    cut_as '' "$kind" ok && fail "the cut passed a run that was $kind"
+    exits 1 '' "$kind" ok
     logged 1 '^gh workflow run ' "dispatches after a run that was $kind"
     undone
 done
 
-# No run is ever given a runner: the cut ends within its limit, naming why, and
-# cancels the run still queued before it takes the tag away.
-cut_as '' lost && fail "the cut passed with no run ever started"
+# Nor is one that ran and failed, or was cancelled, after a run that lacked a
+# runner: the last run decides.
+for kind in red mixed stopped; do
+    exits 1 '' lost "$kind"
+    logged 2 '^gh workflow run ' "dispatches of a lost run and one that was $kind"
+    undone
+done
+
+# No run is ever given a runner: the cut ends within its limit with exit 75,
+# naming why, and cancels the run still queued before it takes the tag away.
+exits 75 '' lost
 [ "$(cat "$GH/clock")" -le 3460 ] || fail "the cut waited past its 2400s and a poll"
 logged 3 '^gh workflow run ' "dispatches within the limit"
 logged 1 '^gh run cancel 3 ' "cancels of the run still queued"
@@ -370,8 +396,19 @@ unanswered() {
 unanswered unanswered
 unanswered lost unanswered
 
+# The limit up on a run that has, or had, a runner is no want of one, whatever
+# the run before it lacked or another of its jobs still waits for; nor is one
+# that waits for a person.
+for runs in ok partly approval "lost ok"; do
+    # shellcheck disable=SC2086 # a kind a word
+    case $runs in lost*) exits 1 1100 $runs ;; *) exits 1 100 $runs ;; esac
+    logged 1 '^gh run cancel ' "cancels of the run going at the limit"
+    undone
+    cancelled_first
+done
+
 # A lost run that ends with the limit up is not run again, nor cancelled.
-cut_as 905 lost && fail "the cut passed with its one run lost"
+exits 75 905 lost
 logged 1 '^gh workflow run ' "dispatches with the limit up"
 logged 0 '^gh run cancel ' "cancels of a run that has ended"
 undone
@@ -420,6 +457,14 @@ logged 3 '^gh workflow run ' "runs publish dispatched"
 undone
 git -C "$GH/bucket.git" show HEAD:bucket/optokens.json | grep -q '"version": "1.2.3"' ||
     fail "publish did not push the Scoop manifest"
+
+# publish hands factorium the 75 of a cut GitHub gave no runner.
+github lost
+release prepare v1.2.3 || fail "prepare failed"
+got=0
+release publish v1.2.3 || got=$?
+[ "$got" = 75 ] || fail "publish with no run ever started exited $got, not 75"
+undone
 
 # publish takes only what prepare left for this version at this commit.
 publish_refused() {
