@@ -40,6 +40,7 @@ stand_in() {
 #   partly  as lost, but only its macOS job: one beside it ran, green, and one
 #           was skipped
 #   mixed   as partly, but the job that ran failed
+#   busy    as partly, but the job beside the macOS one goes on until the end
 #   skipped it fails with no job but a skipped one
 #   stopped someone cancels it in the queue, 60s after
 #   nojobs  its workflow does not start, so it has no job
@@ -66,7 +67,7 @@ of() {
     case $kind in
     ok) ends=195 conclusion=success ;;
     red) ends=60 conclusion=failure ;;
-    lost | partly | mixed | skipped) ends=903 conclusion=failure ;;
+    lost | partly | mixed | busy | skipped) ends=903 conclusion=failure ;;
     stopped) ends=60 conclusion=cancelled ;;
     nojobs) ends=0 conclusion=startup_failure ;;
     approval) ends=99999 conclusion=cancelled ;;
@@ -74,7 +75,7 @@ of() {
     status=completed
     [ $((now - at)) -ge "$ends" ] || {
         conclusion=
-        case $kind in ok | red | partly | mixed) status=in_progress ;; approval) status=waiting ;; *) status=queued ;; esac
+        case $kind in ok | red | partly | mixed | busy) status=in_progress ;; approval) status=waiting ;; *) status=queued ;; esac
     }
 }
 # went <conclusion>: a job's, as JSON: null while its run goes on.
@@ -144,10 +145,10 @@ case "$1 $2" in
     of "$r"
     case $kind in
     nojobs) echo '{"jobs": []}' ;;
-    partly | mixed)
-        if [ "$kind" = mixed ]; then ran=failure; else ran=success; fi
+    partly | mixed | busy)
+        case $kind in mixed) ran='"failure"' ;; busy) ran=$(went success) ;; *) ran='"success"' ;; esac
         cat <<JOBS
-{"jobs": [{"id": 80$r, "conclusion": "$ran", "steps": [{"name": "Test"}], "runner_id": 7},
+{"jobs": [{"id": 80$r, "conclusion": $ran, "steps": [{"name": "Test"}], "runner_id": 7},
     {"id": 81$r, "conclusion": "skipped", "steps": [], "runner_id": null},
     {"id": 90$r, "conclusion": $(went cancelled), "steps": [], "runner_id": 0}]}
 JOBS
@@ -396,12 +397,17 @@ unanswered() {
 unanswered unanswered
 unanswered lost unanswered
 
-# The limit up on a run that has, or had, a runner is no want of one, whatever
-# the run before it lacked or another of its jobs still waits for; nor is one
-# that waits for a person.
-for runs in ok partly approval "lost ok"; do
+# The limit up on a run still going is want of a runner when a job waits for one
+# and those that ran are green, or when a run before it lacked one, which took
+# the time this one needed, and no job of it failed. It is none when a job
+# failed, whatever another waits for or the run before lacked; nor, with no run
+# lost before it, when a job has its runner and goes on; nor when the run waits
+# for a person.
+for case in "75 partly" "75 lost partly" "75 lost ok" "75 lost busy" \
+    "1 ok" "1 busy" "1 mixed" "1 lost mixed" "1 approval" "1 lost approval"; do
+    runs=${case#* }
     # shellcheck disable=SC2086 # a kind a word
-    case $runs in lost*) exits 1 1100 $runs ;; *) exits 1 100 $runs ;; esac
+    case $runs in lost*) exits "${case%% *}" 1100 $runs ;; *) exits "${case%% *}" 100 $runs ;; esac
     logged 1 '^gh run cancel ' "cancels of the run going at the limit"
     undone
     cancelled_first
