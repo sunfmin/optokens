@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only when the owner asks for a release, run `sendoff plan optokens`. Review the plan, then run `sendoff run <plan id>`. This includes Scoop (ADR 0029).",
+  "source": "CLAUDE.md:9",
+  "why": "These are instructions to the release operator. optokens cannot tell who requested the release."
+}

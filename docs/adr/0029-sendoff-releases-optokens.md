@@ -14,6 +14,8 @@ The gate runs `sendoff check` against the tap's entry point, `packaging/release.
 
 sendoff pushes the tag and dispatches the tap's workflow, which signs and notarizes the Mac binary. sendoff waits for it, verifies the published formula, archive and signature, then checks the local installation.
 
-The tag starts `.github/workflows/release.yml` here. It builds and runs optokens on Linux arm64, Linux x86_64 and Windows x86_64 and publishes the three archives together with SHA256SUMS. The tap checks both Linux downloads against those hashes before publishing the formula. If the archives fail, inspect the `release vX.Y.Z` run here.
+The tag starts `.github/workflows/release.yml` here. It checks static musl builds on Linux arm64 and x86_64 and an MSVC build on Windows x86_64, then publishes the three archives together with SHA256SUMS. The tap checks both Linux downloads against those hashes before publishing the formula. If the archives fail, inspect the `release vX.Y.Z` run here.
 
-After sendoff succeeds, run `packaging/release.sh scoop vX.Y.Z` on the release host with the released tag. It checks the Windows ZIP against SHA256SUMS and pushes the manifest with the host's bucket access. If that push fails, repeat just the Scoop step.
+On `workflow_dispatch`, the run named `check archives <ref>` builds and checks all five targets at the selected ref with the supplied version. It publishes nothing.
+
+With `after = "scoop"` in `sendoff.toml`, sendoff calls `packaging/release.sh scoop vX.Y.Z` after verification and installation. It checks the Windows ZIP against SHA256SUMS and updates the bucket. If this step fails, resuming the same plan retries just this step and leaves a newer manifest alone.

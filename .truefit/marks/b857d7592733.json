@@ -1,6 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "Only when the owner asks for a release, run `sendoff plan optokens`. Review the plan, then run `sendoff run <plan id>`. After success run `packaging/release.sh scoop vX.Y.Z` with that tag (ADR 0029).",
-  "source": "CLAUDE.md:9",
-  "why": "These are instructions to the release operator. optokens cannot tell who requested the release."
-}

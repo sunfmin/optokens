@@ -12,7 +12,7 @@ The manual is `optokens --help`, and it is the only copy.
 
 Build and check: `./gate.sh`.
 
-Only when the owner asks for a release, run `sendoff plan optokens`. Review the commits, version and any refusals, then run `sendoff run <plan id>`. After it succeeds, update Scoop with `packaging/release.sh scoop vX.Y.Z` for the released tag (ADR 0029).
+Only when the owner asks for a release, run `sendoff plan optokens`. Review the commits, version and any refusals, then run `sendoff run <plan id>`. This also updates Scoop. Resume with the same plan id (ADR 0029).
 
 End to end, against a real 1Password vault, checked there through the real `op` (outside the gate: it needs the network and a token): `scripts/e2e.sh <optokens-profile> [vault]`. The optokens Profile, read by the installed optokens, holds `OP_SERVICE_ACCOUNT_TOKEN` for the vault, `sesame-scratch` unless named; the script refuses unless optokens resolves that vault, writes only the item `e2e-<n>`, and removes it on any exit.
 
