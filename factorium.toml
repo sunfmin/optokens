@@ -12,16 +12,6 @@ slow = "./gate.sh"
 slow_limit = 600
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 
-[cut]
-# The step builds every platform here and puts Linux and Windows on the tap's
-# release; the wait, off the heavy queue, pushes the tag and waits for the tap's
-# run, which signs and notarizes macOS (release.sh waits at most 2400s). `limit`
-# bounds each from its own start.
-steps = ["packaging/release.sh prepare $FACTORIUM_VERSION"]
-wait = "packaging/release.sh publish $FACTORIUM_VERSION"
-formula = "sunfmin/tap/optokens"
-limit = 2700
-
 [idle]
 tasks = "slimfit --version && truefit --version && docfit --version && agent-cli --version && slimfit next --all && truefit next --all && docfit next --all && agent-cli next --all"
 every = 86400

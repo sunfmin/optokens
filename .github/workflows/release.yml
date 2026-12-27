@@ -1,0 +1,57 @@
+# sendoff watches this run by name. The tap checks both Linux downloads
+# against SHA256SUMS before it publishes the formula.
+name: release
+run-name: release ${{ github.ref_name }}
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04-arm, platform: linux-arm64}
+          - {runner: ubuntu-24.04, platform: linux-x86_64}
+          - {runner: windows-2025, platform: windows-x86_64}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check the tagged version on its own platform
+        shell: bash
+        run: sh packaging/release.sh archive "$GITHUB_REF_NAME" "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish all three archives together
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          base=optokens-${tag#v}
+          sha256sum "$base-linux-arm64.tar.gz" "$base-linux-x86_64.tar.gz" "$base-windows-x86_64.zip" > SHA256SUMS
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            [ "$draft" = true ] || exit 0
+            gh release upload "$tag" --clobber -- *
+            gh release edit "$tag" --verify-tag --draft=false
+          else
+            gh release create "$tag" --verify-tag --title "optokens ${tag#v}" \
+              --notes "Linux and Windows archives. Check downloads against SHA256SUMS." -- *
+          fi

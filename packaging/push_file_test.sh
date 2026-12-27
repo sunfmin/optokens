@@ -1,8 +1,6 @@
 #!/bin/sh
-# The race of two cuts on one tap (the v0.1.13 cut, 2026-11-28, failed on it): release.sh push-file clones
-# a bare repo, another cut pushes its own formula before this one pushes, and
-# this one's formula still lands, on top of the other's. A stand-in `gh` clones
-# the bare repo and, once, pushes the other cut's commit right after the clone.
+# A bad Windows download never reaches Scoop. A good manifest lands even
+# when another tool updates the bucket between the clone and the push.
 set -eu
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -22,38 +20,52 @@ mkdir "$work/bin"
 cat >"$work/bin/gh" <<GH
 #!/bin/sh
 # gh repo clone <repo> <dir> -- <git clone args>
-[ "\$1 \$2" = "repo clone" ] || { echo "stand-in gh: \$*" >&2; exit 2; }
+[ "\$1 \$2 \$3" = "repo clone sunfmin/scoop-bucket" ] || { echo "stand-in gh: \$*" >&2; exit 2; }
 dir=\$4
 shift 5
 git clone "\$@" "file://$work/tap.git" "\$dir"
 if [ ! -e "$work/raced" ]; then
     touch "$work/raced"
     git clone --quiet "file://$work/tap.git" "$work/other"
-    mkdir -p "$work/other/Formula"
-    echo other >"$work/other/Formula/other.rb"
-    git -C "$work/other" add Formula/other.rb
+    mkdir -p "$work/other/bucket"
+    echo other >"$work/other/bucket/other.json"
+    git -C "$work/other" add bucket/other.json
     git -C "$work/other" commit --quiet -m "other 1.0.0"
     git -C "$work/other" push --quiet origin HEAD
 fi
 GH
-chmod +x "$work/bin/gh"
+cat >"$work/bin/curl" <<'SH'
+#!/bin/sh
+set -eu
+while [ "$1" != -o ]; do shift; done
+name=$(basename "$2")
+[ "$3" = "https://github.com/sunfmin/optokens/releases/download/v9.9.9/$name" ] || exit 1
+cp "$assets/$name" "$2"
+SH
+chmod +x "$work/bin/gh" "$work/bin/curl"
 
-echo mine >"$work/optokens.rb"
-PATH="$work/bin:$PATH" packaging/release.sh push-file sunfmin/homebrew-tap \
-    Formula/optokens.rb "$work/optokens.rb" "optokens 9.9.9" 2>"$work/err" || {
+export PATH="$work/bin:$PATH" assets="$work"
+zip=optokens-9.9.9-windows-x86_64.zip
+echo mine >"$work/$zip"
+echo wrong >"$work/SHA256SUMS"
+if packaging/release.sh scoop v9.9.9 2>"$work/err"; then exit 1; fi
+grep -q 'does not match SHA256SUMS' "$work/err"
+[ ! -e "$work/raced" ]
+(cd "$work" && shasum -a 256 "$zip" >SHA256SUMS)
+packaging/release.sh scoop v9.9.9 2>"$work/err" || {
     cat "$work/err" >&2
-    echo "push_file_test: the push the other cut beat did not land" >&2
+    echo "push_file_test: the Scoop update failed after the other tool pushed" >&2
     exit 1
 }
-[ -e "$work/raced" ] || { echo "push_file_test: the other cut never raced" >&2; exit 1; }
+[ -e "$work/raced" ] || { echo "push_file_test: the other tool never pushed" >&2; exit 1; }
 grep -q 'rebasing' "$work/err" || { echo "push_file_test: the push was never rejected, so nothing raced" >&2; exit 1; }
 got=$(git -C "$work/tap.git" log --format=%s main | tr '\n' ',')
 [ "$got" = "optokens 9.9.9,other 1.0.0,seed," ] || {
-    echo "push_file_test: the tap's history is '$got'" >&2
+    echo "push_file_test: the bucket's history is '$got'" >&2
     exit 1
 }
-[ "$(git -C "$work/tap.git" show main:Formula/optokens.rb)" = mine ] || {
-    echo "push_file_test: the tap's Formula/optokens.rb is not this cut's" >&2
-    exit 1
-}
+git -C "$work/tap.git" show main:bucket/optokens.json | jq -e \
+    --arg url "https://github.com/sunfmin/optokens/releases/download/v9.9.9/$zip" \
+    --arg hash "$(cut -d' ' -f1 "$work/SHA256SUMS")" \
+    '.version == "9.9.9" and .architecture."64bit" == { url: $url, hash: $hash }' >/dev/null
 echo "push_file_test: ok"

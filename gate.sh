@@ -1,5 +1,4 @@
 #!/bin/sh
-# The fast gate (factorium.toml): fmt, clippy (native and for Windows), the release's check of the other platforms, no crate that builds C, then slimfit runs the tests once and checks them against .slimfit/baseline.json, then truefit checks every tie it judges without the real system (its stand-ins' contracts and the decisions' promises), then docfit checks this repo's own documents, then the release script short of publishing, its desc, its push racing another cut's and its cut on stand-ins, then the version a tagless clone stamps.
 set -eu
 cd "$(dirname "$0")"
 [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
@@ -21,38 +20,26 @@ for c in cc cmake; do
     fi
 done
 slimfit check
-# Every tie truefit judges without the real system, in one run (`truefit
-# check --help`): each stand-in declared and answering its cases, each promise
-# a decision makes checked by its test. A truefit older than 0.1.44, the first
-# with `check`, is refused here naming the upgrade, never run in an older
-# step's place.
-truefit_said=$(truefit --version 2>&1) || truefit_said="no truefit: $truefit_said"
-truefit_has=$(printf '%s\n' "$truefit_said" | sed -n 's/^truefit \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p')
-if [ "$(printf '%s\n' 0.1.44 "$truefit_has" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)" != 0.1.44 ]; then
-    echo "gate: \`truefit check\` needs truefit 0.1.44 or newer, and this is: $truefit_said. Upgrade it: brew upgrade sunfmin/tap/truefit (or brew install sunfmin/tap/truefit)." >&2
-    exit 1
-fi
+require_version() {
+    said=$("$1" --version 2>&1) || said="no $1: $said"
+    has=$(printf '%s\n' "$said" | sed -nE "s/^$1 ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p")
+    if [ "$(printf '%s\n' "$2" "$has" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)" != "$2" ]; then
+        echo "gate: \`$1 check\` needs $1 $2 or newer, got '$said'. Run brew upgrade sunfmin/tap/$1 (or brew install sunfmin/tap/$1)." >&2
+        exit 1
+    fi
+}
+require_version truefit 0.1.44
 truefit check
 docfit check
-# The release script, as far as it goes without publishing: all five platforms
-# built (macOS as one universal binary), each binary's arch checked, the
-# formula and the Scoop manifest written.
-for s in packaging/release.sh packaging/push_file_test.sh packaging/cut_test.sh packaging/desc_test.sh; do sh -n "$s"; done
+# Check the five development builds, then the release build and formula.
+for s in packaging/release.sh packaging/push_file_test.sh packaging/release_test.sh packaging/desc_test.sh; do sh -n "$s"; done
 packaging/push_file_test.sh
-packaging/cut_test.sh
+packaging/release_test.sh
 packaging/desc_test.sh
-for good in v0.1.0 v1.22.333; do packaging/release.sh check-tag "$good"; done
-for bad in "" v1 v1.2 1.2.3 v1.2.3.4 v1..3 v1.2.x "v1.2.3;x"; do
-    if packaging/release.sh check-tag "$bad" 2>/dev/null; then echo "gate: release.sh takes \"$bad\""; exit 1; fi
-done
 DIST=.slimfit/out/dist packaging/release.sh dry
-# A cut fails on a macOS binary not signed with Developer ID (ADR 0022): the
-# dry build's is signed ad hoc by the linker alone.
-if packaging/release.sh signed .slimfit/out/dist/macos/optokens 2>/dev/null; then
-    echo "gate: release.sh signed takes an ad hoc signature"
-    exit 1
-fi
-# Without tags (factorium's promotion clone), a build still stamps the
+require_version sendoff 0.1.0
+sendoff check
+# Without tags, a build still stamps the
 # development form: Cargo.toml's version + the commit count + the hash.
 tagless=$PWD/.slimfit/out/tagless
 rm -rf "$tagless"
