@@ -37,7 +37,7 @@ packaging/push_file_test.sh
 packaging/release_test.sh
 packaging/desc_test.sh
 DIST=.slimfit/out/dist packaging/release.sh dry
-require_version sendoff 0.1.0
+require_version sendoff 0.1.2
 sendoff check
 # Without tags, a build still stamps the
 # development form: Cargo.toml's version + the commit count + the hash.

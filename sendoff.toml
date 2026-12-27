@@ -1,1 +1,2 @@
 needs = ["docfit", "slimfit", "truefit"]
+after = "scoop"
