@@ -140,10 +140,20 @@ archive() {
 # What `file` says of a binary built for a platform.
 looks_like() {
     case "$1" in
-    linux-arm64) echo "ELF 64-bit LSB .*ARM aarch64.*statically linked" ;;
-    linux-x86_64) echo "ELF 64-bit LSB .*x86-64.*static" ;;
+    linux-arm64) echo "ELF 64-bit LSB .*ARM aarch64.*static(ally|-pie) linked" ;;
+    linux-x86_64) echo "ELF 64-bit LSB .*x86-64.*static(ally|-pie) linked" ;;
     windows-x86_64) echo "PE32\+ executable.*x86-64" ;;
     esac
+}
+
+check_arch() {
+    b=$(built "$1")
+    said=$(file -b "$b")
+    echo "$said" | grep -Eq "$(looks_like "$1")" || {
+        echo "release: $b is not a $1 binary: $said" >&2
+        exit 1
+    }
+    echo "release: $1: $said"
 }
 
 sha() {
@@ -239,15 +249,7 @@ others() {
         # shellcheck disable=SC2046 # the builder is words
         $(builder "$p") --release --locked --quiet --target "$(target "$p")"
     done
-    for p in $PLATFORMS; do
-        b=$(built "$p")
-        said=$(file -b "$b")
-        echo "$said" | grep -Eq "$(looks_like "$p")" || {
-            echo "release: $b is not a $p binary: $said" >&2
-            exit 1
-        }
-        echo "release: $p: $said (no Mac runs it: its --version is not checked)"
-    done
+    for p in $PLATFORMS; do check_arch "$p"; done
     for p in $PLATFORMS; do pack "$p"; done
     write_manifest
 }
@@ -435,9 +437,10 @@ archive)
     [ $# -eq 3 ] || usage
     triple=$(target "$3")
     [ -n "$triple" ] || usage
-    channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+    channel=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)
     rustup toolchain install "$channel" --profile minimal --target "$triple" --no-self-update
     RUSTUP_TOOLCHAIN=$channel OPTOKENS_RELEASE=$version cargo build --release --locked --target "$triple"
+    case "$3" in linux-*) check_arch "$3" ;; esac
     [ "$("$(built "$3")" --version | tr -d '\r')" = "$NAME $version" ] || {
         echo "release: $3 did not report $NAME $version" >&2
         exit 1

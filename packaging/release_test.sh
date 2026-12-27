@@ -54,6 +54,13 @@ case "$1" in
 -archs) echo "x86_64 arm64" ;;
 esac
 MOCK
+stand_in file <<'MOCK'
+case "$2" in
+*aarch64-unknown-linux-musl*) echo "ELF 64-bit LSB executable, ARM aarch64, ${LINKAGE:-statically} linked" ;;
+*x86_64-unknown-linux-musl*) echo "ELF 64-bit LSB pie executable, x86-64, ${LINKAGE:-static-pie} linked" ;;
+*) echo "Mach-O universal binary" ;;
+esac
+MOCK
 export PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp/home" LOG="$tmp/log"
 cd "$repo"
 packaging/release.sh build v1.2.3 out >"$tmp/out" 2>&1 || fail "build needs a published release"
@@ -70,6 +77,10 @@ for p in linux-arm64 linux-x86_64 windows-x86_64; do
         grep -Fq "url \"https://github.com/sunfmin/optokens/releases/download/v1.2.3/$name.tar.gz\"" out/optokens.rb || fail "$p URL"
         arch=$(echo "${p#linux-}" | tr '[:lower:]' '[:upper:]')
         grep -Fq "sha256 \"@LINUX_${arch}_SHA256@\"" out/optokens.rb || fail "$p hash"
+        if LINKAGE=dynamically packaging/release.sh archive v1.2.4 "$p" >"$tmp/out" 2>&1; then
+            fail "accepted a dynamically linked $p build"
+        fi
+        [ ! -f "dist/optokens-1.2.4-$p.tar.gz" ] || fail "packed a dynamically linked $p build"
         ;;
     windows-*) [ "$(unzip -Z1 "dist/$name.zip")" = optokens.exe ] || fail "$p archive layout" ;;
     esac

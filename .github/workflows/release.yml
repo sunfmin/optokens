@@ -1,16 +1,34 @@
 # sendoff watches this run by name. The tap checks both Linux downloads
 # against SHA256SUMS before it publishes the formula.
 name: release
-run-name: release ${{ github.ref_name }}
+run-name: ${{ github.event_name == 'push' && 'release' || 'check archives' }} ${{ github.ref_name }}
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version to stamp in the test builds (vX.Y.Z)
+        type: string
+        required: true
+        default: v0.0.1
 permissions:
   contents: read
+env:
+  BUILD_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
 jobs:
+  macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: packaging/release.sh build "$BUILD_TAG" "$RUNNER_TEMP/out"
   build:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {runner: ubuntu-24.04-arm, platform: linux-arm64}
@@ -20,15 +38,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and check the tagged version on its own platform
+      - name: Build and check the command on its own platform
         shell: bash
-        run: sh packaging/release.sh archive "$GITHUB_REF_NAME" "${{ matrix.platform }}"
+        run: sh packaging/release.sh archive "$BUILD_TAG" "${{ matrix.platform }}"
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
         with:
           name: ${{ matrix.platform }}
           path: dist/
           if-no-files-found: error
   publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
