@@ -19,6 +19,12 @@ git -C "$work/seed" push --quiet origin HEAD
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<GH
 #!/bin/sh
+set -eu
+if [ "\$1 \$2" = "release download" ]; then
+    [ "\$4 \$5 \$6" = "-R sunfmin/optokens -D" ]
+    cp "$work/optokens-\${3#v}-windows-x86_64.zip" "$work/SHA256SUMS" "\$7/"
+    exit
+fi
 # gh repo clone <repo> <dir> -- <git clone args>
 [ "\$1 \$2 \$3" = "repo clone sunfmin/scoop-bucket" ] || { echo "stand-in gh: \$*" >&2; exit 2; }
 dir=\$4
@@ -34,17 +40,9 @@ if [ ! -e "$work/raced" ]; then
     git -C "$work/other" push --quiet origin HEAD
 fi
 GH
-cat >"$work/bin/curl" <<'SH'
-#!/bin/sh
-set -eu
-while [ "$1" != -o ]; do shift; done
-name=$(basename "$2")
-[ "$3" = "https://github.com/sunfmin/optokens/releases/download/v9.9.9/$name" ] || exit 1
-cp "$assets/$name" "$2"
-SH
-chmod +x "$work/bin/gh" "$work/bin/curl"
+chmod +x "$work/bin/gh"
 
-export PATH="$work/bin:$PATH" assets="$work"
+export PATH="$work/bin:$PATH"
 zip=optokens-9.9.9-windows-x86_64.zip
 echo mine >"$work/$zip"
 echo wrong >"$work/SHA256SUMS"
@@ -59,6 +57,12 @@ packaging/release.sh scoop v9.9.9 2>"$work/err" || {
 }
 [ -e "$work/raced" ] || { echo "push_file_test: the other tool never pushed" >&2; exit 1; }
 grep -q 'rebasing' "$work/err" || { echo "push_file_test: the push was never rejected, so nothing raced" >&2; exit 1; }
+# A resumed plan, even after a later release, leaves the bucket alone.
+packaging/release.sh scoop v9.9.9
+old=optokens-9.9.8-windows-x86_64.zip
+echo older >"$work/$old"
+(cd "$work" && shasum -a 256 "$old" >>SHA256SUMS)
+packaging/release.sh scoop v9.9.8
 got=$(git -C "$work/tap.git" log --format=%s main | tr '\n' ',')
 [ "$got" = "optokens 9.9.9,other 1.0.0,seed," ] || {
     echo "push_file_test: the bucket's history is '$got'" >&2
@@ -66,6 +70,6 @@ got=$(git -C "$work/tap.git" log --format=%s main | tr '\n' ',')
 }
 git -C "$work/tap.git" show main:bucket/optokens.json | jq -e \
     --arg url "https://github.com/sunfmin/optokens/releases/download/v9.9.9/$zip" \
-    --arg hash "$(cut -d' ' -f1 "$work/SHA256SUMS")" \
+    --arg hash "$(shasum -a 256 "$work/$zip" | cut -d' ' -f1)" \
     '.version == "9.9.9" and .architecture."64bit" == { url: $url, hash: $hash }' >/dev/null
 echo "push_file_test: ok"

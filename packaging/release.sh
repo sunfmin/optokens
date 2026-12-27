@@ -1,7 +1,7 @@
 #!/bin/sh
 # sendoff and the tap call build for the universal Mac binary and formula.
 # The gate cross-builds Linux and Windows with dry. On a tag the native
-# runners build those archives, and the release host updates Scoop (ADR 0029).
+# runners build those archives, then sendoff calls scoop (ADR 0029).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -156,10 +156,6 @@ check_arch() {
     echo "release: $1: $said"
 }
 
-sha() {
-    shasum -a 256 "$1" | cut -d' ' -f1
-}
-
 # release <release or empty>: build.rs takes a set OPTOKENS_RELEASE, even an
 # empty one, as the version; an empty release builds the development form.
 release() {
@@ -252,6 +248,7 @@ others() {
     for p in $PLATFORMS; do check_arch "$p"; done
     for p in $PLATFORMS; do pack "$p"; done
     write_manifest
+    ruby -rjson -e 'JSON.parse(File.read(ARGV[0]))' "$DIST/$NAME.json"
 }
 
 # The archive has just the command at its root. Windows runners have 7-Zip.
@@ -270,12 +267,6 @@ pack() {
         ;;
     *) COPYFILE_DISABLE=1 tar -czf "$out" --no-xattrs -C "$(dirname "$b")" "$NAME" ;;
     esac
-}
-
-write_manifest() {
-    manifest >"$DIST/$NAME.json"
-    # The manifest is JSON, or Scoop refuses the bucket.
-    ruby -rjson -e 'JSON.parse(File.read(ARGV[0]))' "$DIST/$NAME.json"
 }
 
 # The tap downloads both Linux archives from this tag and checks SHA256SUMS
@@ -320,8 +311,14 @@ end
 FORMULA
 }
 
-manifest() {
-    cat <<MANIFEST
+write_manifest() {
+    zip=$(archive windows-x86_64)
+    sum=$(shasum -a 256 "$DIST/$zip")
+    if [ $# -gt 0 ] && ! grep -Fxq "${sum%% *}  $zip" "$1"; then
+        echo "release: $zip does not match SHA256SUMS" >&2
+        exit 1
+    fi
+    cat >"$DIST/$NAME.json" <<MANIFEST
 {
     "version": "$version",
     "description": "$DESC",
@@ -330,8 +327,8 @@ manifest() {
 
     "architecture": {
         "64bit": {
-            "url": "$REPO/releases/download/v$version/$(archive windows-x86_64)",
-            "hash": "$(sha "$DIST/$(archive windows-x86_64)")"
+            "url": "$REPO/releases/download/v$version/$zip",
+            "hash": "${sum%% *}"
         }
     },
     "bin": "$NAME.exe",
@@ -340,31 +337,41 @@ manifest() {
 MANIFEST
 }
 
-# Other tools update the same Scoop bucket. Rebase a push they beat.
-push_file() {
+# A resumed plan leaves a newer manifest alone. Other tools can update
+# the same bucket between cloning and pushing.
+push_scoop() {
     clone=$DIST/bucket
-    gh repo clone "$1" "$clone" -- --quiet --depth 1
-    mkdir -p "$clone/$(dirname "$2")"
-    cp "$3" "$clone/$2"
-    git -C "$clone" add "$2"
+    path=bucket/$NAME.json
+    gh repo clone "$BUCKET" "$clone" -- --quiet --depth 1
+    if [ -f "$clone/$path" ]; then
+        current=$(sed -n 's/^[[:space:]]*"version": "\([0-9.]*\)".*/\1/p' "$clone/$path")
+        newest=$(printf '%s\n' "$current" "$version" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)
+        if [ "$newest" != "$version" ]; then
+            echo "release: $BUCKET has a newer $NAME $current"
+            return
+        fi
+    fi
+    mkdir -p "$clone/bucket"
+    cp "$DIST/$NAME.json" "$clone/$path"
+    git -C "$clone" add "$path"
     if git -C "$clone" diff --cached --quiet; then
-        echo "release: $1's $2 is $4 already"
+        echo "release: $BUCKET has $NAME $version already"
     else
-        git -C "$clone" commit --quiet -m "$4"
+        git -C "$clone" commit --quiet -m "$NAME $version"
         branch=$(git -C "$clone" symbolic-ref --short HEAD)
         tries=1
         until err=$(git -C "$clone" push --quiet origin HEAD 2>&1); do
             [ "$tries" -lt 5 ] || {
                 echo "$err" >&2
-                echo "release: $1 took no push of $2 in $tries tries" >&2
+                echo "release: $BUCKET took no push of $path in $tries tries" >&2
                 exit 1
             }
-            echo "release: $1 moved under the push of $2, rebasing (try $tries)" >&2
+            echo "release: $BUCKET moved under the push of $path, rebasing (try $tries)" >&2
             sleep "$tries"
             git -C "$clone" pull --rebase --quiet origin "$branch"
             tries=$((tries + 1))
         done
-        echo "release: $1's $2 is $4"
+        echo "release: $BUCKET now has $NAME $version"
     fi
 }
 
@@ -451,16 +458,10 @@ scoop)
     [ $# -eq 2 ] || usage
     DIST=$(mktemp -d)
     trap 'rm -rf "$DIST"' EXIT
-    zip=$(archive windows-x86_64)
-    base=$REPO/releases/download/$2
-    curl -fsSL --retry 3 -o "$DIST/$zip" "$base/$zip"
-    curl -fsSL --retry 3 -o "$DIST/SHA256SUMS" "$base/SHA256SUMS"
-    grep -Fxq "$(sha "$DIST/$zip")  $zip" "$DIST/SHA256SUMS" || {
-        echo "release: $base/$zip does not match SHA256SUMS" >&2
-        exit 1
-    }
-    write_manifest
-    push_file "$BUCKET" "bucket/$NAME.json" "$DIST/$NAME.json" "$NAME $version"
+    gh release download "$2" -R "${REPO#https://github.com/}" -D "$DIST" \
+        -p "$(archive windows-x86_64)" -p SHA256SUMS
+    write_manifest "$DIST/SHA256SUMS"
+    push_scoop
     ;;
 *) usage ;;
 esac
