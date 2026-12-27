@@ -1,5 +1,7 @@
 # macOS is signed and notarized by the tap's workflow
 
+Superseded by decision record 29 for the release steps. The signing invariant stands.
+
 Felix, 2026-11-28, in the control session: 「这个为什么没有用 CI 来，和其他都统一吧」. Follows slimfit's decision record 13 (owner, 2026-11-22: 「把所有的工具都变成 universal」「把公开的工具全部在 GitHub CI 上签」), which every public tool factorium cuts keeps.
 
 ## Context

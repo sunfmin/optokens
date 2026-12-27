@@ -285,13 +285,13 @@ says = "Changes reach 1Password and other hosts only at a push."
 source = "docs/adr/0021-writes-are-staged-and-pushed-in-one-batch.md:15"
 check = ["test writes_are_staged_and_push_sends_them_in_one_batch"]
 
-# The release (ADR 0022).
+# The signing invariant in ADR 0022 stands under ADR 0029.
 
 [[promise]]
 name = "only-the-taps-workflow-signs"
 says = "Invariant: **the Developer ID identity and the notary key live only in sunfmin/homebrew-tap, and only its `release` workflow signs.**"
-source = "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:11"
-kept = "where the signing identity lives is how the repos are set up, in another repo's secrets no check here can read; the cut's `release.sh signed` refuses a binary that is not Developer ID signed, and the gate shows it refusing the dry build's ad hoc one"
+source = "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:13"
+kept = "This repository cannot inspect the tap's secrets. sendoff verifies the published binary's Developer ID signature and team."
 kept_forever = true
 
 # Kept by tests/budget.rs, which asserts each command's calls and Budget and fails when docs/budget.md is stale.
