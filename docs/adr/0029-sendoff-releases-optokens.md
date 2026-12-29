@@ -12,7 +12,7 @@ Only when the owner asks for a release, run `sendoff plan optokens`. Review the 
 
 The gate runs `sendoff check` against the tap's entry point, `packaging/release.sh build vX.Y.Z OUT`. It stamps the tag version without changing `Cargo.toml` and writes a universal macOS binary and the formula.
 
-sendoff pushes the tag and dispatches the tap's workflow, which signs and notarizes the Mac binary. sendoff waits for it, verifies the published formula, archive and signature, then checks the local installation.
+sendoff pushes the tag and dispatches the tap's workflow, which has the Mac binary signed and notarized. sendoff waits for it, verifies the published formula, archive and signature, then checks the local installation.
 
 The tag starts `.github/workflows/release.yml` here. It checks static musl builds on Linux arm64 and x86_64 and an MSVC build on Windows x86_64, then publishes the three archives together with SHA256SUMS. The tap checks both Linux downloads against those hashes before publishing the formula. If the archives fail, inspect the `release vX.Y.Z` run here.
 

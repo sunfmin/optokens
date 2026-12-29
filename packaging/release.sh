@@ -166,7 +166,7 @@ release() {
 # with its targets, its own bin first on PATH: a `cargo` ahead of rustup's
 # there (Homebrew's) has no other targets, and the cargo rustup's proxy starts
 # still finds the `rustc` that is first on PATH. Installs it when it is
-# missing (into ~/.rustup): the tap's runner has none.
+# missing (into ~/.rustup): the Mac that builds a release may have none.
 toolchain() {
     command -v rustup >/dev/null || {
         echo "release: building needs rustup: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2

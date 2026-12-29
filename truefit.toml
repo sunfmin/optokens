@@ -288,10 +288,10 @@ check = ["test writes_are_staged_and_push_sends_them_in_one_batch"]
 # The signing invariant in ADR 0022 stands under ADR 0029.
 
 [[promise]]
-name = "only-the-taps-workflow-signs"
-says = "Invariant: **the Developer ID identity and the notary key live only in sunfmin/homebrew-tap, and only its `release` workflow signs.**"
+name = "holds-no-signing-secret"
+says = "Invariant: **optokens's repository never holds a signing secret.**"
 source = "docs/adr/0022-macos-is-signed-and-notarized-by-the-taps-workflow.md:13"
-kept = "This repository cannot inspect the tap's secrets. sendoff verifies the published binary's Developer ID signature and team."
+kept = "Which secrets a repository holds is set on GitHub, where no check in optokens can read it. sendoff verifies the published binary's Developer ID signature and team."
 kept_forever = true
 
 # Kept by tests/budget.rs, which asserts each command's calls and Budget and fails when docs/budget.md is stale.
